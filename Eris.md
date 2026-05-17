@@ -1,0 +1,95 @@
+# 🏹 Eris
+
+> 📜 Eris is rzeka's internal debugger realm. It records every spell lifecycle event (created, has mana, no mana, forgotten), every matter emission (shaped, received) along with their Circumstances, and every message/exception - all timestamped and serialized.
+
+Eris runs in core and is always active, even in release builds.
+
+<!-- TODO: re-enable once WHDIG crash-dump format is properly implemented.
+"...so that diagnostic data is available for crash dumps ([WHDIG files](url))." -->
+
+
+## Live Debugger
+
+Rzeka ships with a browser-based debugger (not included in builds) that connects to your game over WebSocket. It shows matter flow and messages in real time - no in-game UI needed.
+
+> 📜🚧 Live spell status visualisation - including mana state and lifecycle transitions - is planned but not yet implemented in the UI. The occurrences are still recorded internally, only the in-browser visualisation is pending.
+
+> 📜 **Per-instance discrimination via `describeOwner`.** By default Eris groups `who`s by type only - 50 instances of the same class look identical in the debugger. Pass a `describeOwner` lambda to `Spring.Create` to give each instance a label:
+>
+> ```csharp
+> IRzeka rzeka = spring.Create(
+>     name: "MyGame",
+>     describeOwner: who => (who as Node)?.Name   // Godot
+> );
+> ```
+>
+> The hook is engine-specific - Unity callers can instead use `MonoBehaviour.gameObject.name`, plain C# callers can leave the hook off or implement something like a custom INamedOwner interface with a name getter.
+
+**Setup:**
+
+1. Install the `EternalGarden.Rzeka.Dev` package in your game project (dev builds only - see [Installation](Installation)).
+2. In your game initialization, call `EnableDevServer` on the `Spring` before creating the river:
+
+```csharp
+var spring = new Spring();
+spring.EnableDevServer(); // starts WebSocket on ws://127.0.0.1:9222
+
+IRzeka rzeka = spring.Create("MyGame");
+```
+
+3. Start the Eris UI:
+
+```csharp
+cd rzeka/ui
+npm install   # first time only
+npm run dev
+```
+
+4. Open `http://localhost:5173` in any browser
+
+The debugger auto-connects to the game's WebSocket server. If the game isn't running, it reconnects automatically every 3 seconds. All Rzeka instances created through the factory are picked up automatically.
+
+The `Rzeka.Dev` package is the only part that adds an external dependency (Fleck for WebSocket). Core remains dependency-free beyond `System.Reactive`. Remove the `Rzeka.Dev` reference for release builds - Eris continues recording internally, the WebSocket server simply isn't started.
+
+## Running the Demo
+
+A demo test is included that spins up Rzeka with sample spells and emits matter on timers, useful for developing the UI or verifying the debug pipeline:
+
+Terminal 1 - start the UI
+- `cd rzeka/ui`
+- `npm run dev`
+
+Terminal 2 - run the demo (30 seconds)
+- `cd rzeka/tests`
+- `dotnet test --filter "FullyQualifiedName~DebugServerDemo" -- xUnit.MaxParallelThreads=1`
+
+## Whisper
+
+`IRzeka` exposes a `Whisper` method for emitting structured log messages into Eris from your game code. All whispers appear in the Eris UI alongside matter flow and spell lifecycle events.
+
+Three severity levels are available via `RzekaMessageType`:
+- `Hint` - informational
+- `Hunch` - warning
+- `Horror` - error
+
+```csharp
+// Simple info log (defaults to Hint)
+rzeka.Whisper("Player respawned");
+
+// With explicit severity
+rzeka.Whisper("Save slot full", RzekaMessageType.Hunch);
+
+// Exception - automatically Horror severity
+rzeka.Whisper(exception);
+
+// Exception with a message
+rzeka.Whisper("Failed to load scene", exception);
+```
+
+You can optionally attach `IMatter` instances as circumstances, linking the message to the causal graph:
+
+```csharp
+rzeka.Whisper("Invalid state reached", RzekaMessageType.Horror, triggeringMatter);
+```
+
+Rzeka itself uses `Whisper` internally for thread violations and stream errors, so they appear in Eris alongside your own messages.
