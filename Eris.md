@@ -1,35 +1,25 @@
 # 🏹 Eris
 
-> 📜 Eris is rzeka's internal debugger realm. It records every spell lifecycle event (created, has mana, no mana, forgotten), every matter emission (shaped, received) along with their Circumstances, and every message/exception - all timestamped and serialized.
+> 📜 Eris is rzeka's internal debugger princess. She records all spell lifecycle events (created, has mana, no mana, forgotten), every matter emission/receival occurence (along with their Circumstances) & every message/exception you send to rzeka. 
+> 
+> She watches with curiosity how your project turns into chaos, but since she is a kind goddess of it, she can and will show you the way out (only to wait for you to fall in again in a new fashion which brings her lighthearted joy).
 
 Eris runs in core and is always active, even in release builds.
 
 <!-- TODO: re-enable once WHDIG crash-dump format is properly implemented.
 "...so that diagnostic data is available for crash dumps ([WHDIG files](url))." -->
 
-
 ## Live Debugger
 
-Rzeka ships with a browser-based debugger (not included in builds) that connects to your game over WebSocket. It shows matter flow and messages in real time - no in-game UI needed.
+Rzeka ships with a browser-based debugger that connects to your game over WebSocket. It shows matter flow and messages in real time - no in-game UI needed.
 
 > 📜🚧 Live spell status visualisation - including mana state and lifecycle transitions - is planned but not yet implemented in the UI. The occurrences are still recorded internally, only the in-browser visualisation is pending.
 
-> 📜 **Per-instance discrimination via `describeOwner`.** By default Eris groups `who`s by type only - 50 instances of the same class look identical in the debugger. Pass a `describeOwner` lambda to `Spring.Create` to give each instance a label:
->
-> ```csharp
-> IRzeka rzeka = spring.Create(
->     name: "MyGame",
->     describeOwner: who => (who as Node)?.Name   // Godot
-> );
-> ```
->
-> The hook is engine-specific - Unity callers can instead use `MonoBehaviour.gameObject.name`, plain C# callers can leave the hook off or implement something like a custom INamedOwner interface with a name getter.
-
-**Setup:**
+### Setup
 
 1. Install the `EternalGarden.Rzeka.Dev` package in your game project (dev builds only - see [Installation](Installation)).
 
-> 📜 Remove the `EternalGarden.Rzeka.Dev` reference for release builds - Eris continues recording internally, the WebSocket server simply isn't started.
+> 📜 Remove the `EternalGarden.Rzeka.Dev` reference for release builds - Eris continues recording internally, the WebSocket server simply isn't started. But for your development builds you might want to keep it since the browser debugger will work for you then aswell, might be handy.
 
 2. In your game initialization, call `EnableDevServer` on the `Spring` before creating the river:
 
@@ -54,9 +44,22 @@ npm run dev
 
 4. Open `http://localhost:5173` in any browser
 
-The debugger auto-connects to the game's WebSocket server. If the game isn't running, it reconnects automatically every 3 seconds.
+The debugger auto-connects to the game's WebSocket server. If the game isn't running, it attempts reconnection automatically every 3 seconds.
 
 > 📜 On Firefox you might want to go to `about:config` and set the setting `network.websocket.delay-failed-reconnects` to `false`. Otherwise there will be a big delay between reconnection attempts. Dunno if same thing happens on Chrome.
+
+### describeOwner
+
+By default Eris groups `who`s (_who emitted/received certain matter_) by type only - so 50 instances of the same class look identical in the debugger. You can pass a `describeOwner` lambda to `Spring.Create` to give each instance a label:
+
+ ```csharp
+ IRzeka rzeka = spring.Create(
+     name: "MyGame",
+     describeOwner: who => (who as Node)?.Name   // Godot
+ );
+ ```
+
+> 📜 The hook is engine-specific - Unity callers can instead use `MonoBehaviour.gameObject.name`, plain C# callers can leave the hook off or implement something like a custom INamedOwner interface with a name getter.
 
 ## Running the Demo
 
