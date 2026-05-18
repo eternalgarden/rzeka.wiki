@@ -85,5 +85,3 @@ Terminal 1 - start the UI
 Terminal 2 - run the demo (30 seconds)
 - `cd rzeka/tests`
 - `dotnet test --filter "FullyQualifiedName~DebugServerDemo" -- xUnit.MaxParallelThreads=1`
-
-See [Logging](Logging) for emitting structured messages into Eris from your game code via `IRzeka.Whisper`.
