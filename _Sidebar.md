@@ -14,6 +14,7 @@
   - [Stamping rules](API#stamping-rules)
 - [⚗️ Mana & Lifecycle](Mana-and-Lifecycle)
 - [🏹 Eris](Eris)
+  - [Logging](Logging)
 - [🪧 Attributes](Attributes)
 - [🧩 Extension Methods](Extension-Methods)
 - [🛟 Error Boundary](Error-Boundary)
