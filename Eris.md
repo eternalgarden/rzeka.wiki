@@ -24,25 +24,38 @@ Rzeka ships with a browser-based debugger that connects to your game over WebSoc
 2. In your game initialization, call `EnableDevServer` on the `Spring` before creating the river:
 
 ```csharp
+// On startup:
 var spring = new Spring();
-IDisposable devServer = spring.EnableDevServer(); // starts WebSocket on ws://127.0.0.1:9222
+
+#if DEBUG
+IDisposable devServer = spring.EnableDevServer(); // starts WebSocket on ws://127.0.0.1:10470
+
+// You can override the default 10470 port with:
+[...] = spring.EnableDevServer(port: 9222)
+// But then after opening browser debugger you must suffix its localhost url with: #port9222
+#endif
 
 IRzeka rzeka = spring.Create("MyGame");
 
 // On quit:
+rzeka.Dispose();
+
+#if DEBUG
 devServer.Dispose();
+#endif
 ```
 
 3. Clone this repository and `cd` into `rzeka/ui`
 3. Start the Eris UI:
 
-```csharp
+```bash
 cd rzeka/ui
 npm install   # first time only
 npm run dev
+# then 
 ```
 
-4. Open `http://localhost:5173` in any browser
+4. Go in your browser to the localhost url that got printed in your terminal after `npm run dev`, by default `http://localhost:5173`.
 
 The debugger auto-connects to the game's WebSocket server. If the game isn't running, it attempts reconnection automatically every 3 seconds.
 
