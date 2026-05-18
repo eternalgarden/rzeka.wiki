@@ -1,6 +1,6 @@
 # Logging
 
-> 📜 `IRzeka` exposes a `Whisper` method for emitting structured log messages into [Eris](Eris) from your game code. All whispers appear in the Eris UI alongside matter flow and spell lifecycle events.
+> 📜 `IRzeka` exposes a `Whisper` method for emitting log messages into [Eris](Eris) from your game code. All whispers appear in the Eris UI alongside matter flow and spell lifecycle events.
 
 Three severity levels are available via `RzekaMessageType`:
 - `Hint` - informational
@@ -21,7 +21,7 @@ rzeka.Whisper(exception);
 rzeka.Whisper("Failed to load scene", exception);
 ```
 
-You can optionally attach `IMatter` instances as circumstances, linking the message to the causal graph:
+You can optionally attach `Matter` instances as circumstances, linking the message to the causal graph:
 
 ```csharp
 rzeka.Whisper("Invalid state reached", RzekaMessageType.Horror, triggeringMatter);
