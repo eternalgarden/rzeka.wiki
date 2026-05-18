@@ -194,6 +194,8 @@ class SaveGameResponse : Response<SaveGameRequest>
 }
 ```
 
+The response carries a reference back to the original request - that's what lets `Ask` route replies to the correct caller (via [`IsRespondingTo`](Extension-Methods#isrespondingto)) when multiple requests of the same type are in flight.
+
 > 📜🧭 The suggested naming convention is to keep both types in the same `.cs` file suffixed with `RR`, like `SaveGameRR`.
 
 **Usage**: Register a handler with `Shuttle`. Because Shuttle's primary use case crosses an async boundary, wrap the operation in `Observable.Create` and stamp the request as a circumstance on the response manually - the same rule as [Async Operations](Async-Operations):
@@ -226,15 +228,18 @@ When Ask(ing) you also have to manually stamp the request matter circumstances w
 
 ```csharp
 // Inside a Loom: on level completion, save then show results
-Q += rzeka.Loom<LevelCompletedEvent, ResultsScreenRequest>(
+Q += rzeka.Loom<LevelCompletedEvent, ResultsScreenRequested>(
     this,
     levelCompletedEvent => levelCompletedEvent.SelectMany(evt =>
         rzeka.Ask<SaveGameRequest, SaveGameResponse>(
                 this,
                 new SaveGameRequest().WithCircumstances(evt))
-             .Select(save => new ResultsScreenRequest(evt.Score, save.WasSuccessful)))
+             .Select(save => new ResultsScreenRequested(evt.Score, save.WasSuccessful)
+                 .WithCircumstances<ResultsScreenRequested>(evt, save)))
 );
 ```
+
+> 📜🧨 **`Ask` responses are invisible to Loom's auto-tracking.** Loom only auto-stamps matter from its declared input slots - the `LevelCompletedEvent` here. Anything pulled in inside the lambda (an `Ask` response, a `Scry`'d state, an async callback result) is not seen by auto-tracking, so without a manual stamp the `SaveGameResponse` above would be silently dropped from the causal graph. Whenever the output's true causes include something from outside the declared input slots, stamp it yourself via `.WithCircumstances<T>(...)` - same rule as [Async Operations](Async-Operations) and the [multi-context Shuttle response](#multi-context-response-using-scry).
 
 > 📜🧨 **Avoid nesting Asks.** Multi-step chains written as nested `SelectMany` / `Zip` inside a single Loom are hard to read and fight rzeka's model. Decompose them into separate Looms and Shuttles instead - each step stays readable, owns one responsibility, and causality flows automatically through the river.
 

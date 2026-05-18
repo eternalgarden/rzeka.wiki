@@ -28,15 +28,22 @@ Rzeka ships with a browser-based debugger (not included in builds) that connects
 **Setup:**
 
 1. Install the `EternalGarden.Rzeka.Dev` package in your game project (dev builds only - see [Installation](Installation)).
+
+> 📜 Remove the `EternalGarden.Rzeka.Dev` reference for release builds - Eris continues recording internally, the WebSocket server simply isn't started.
+
 2. In your game initialization, call `EnableDevServer` on the `Spring` before creating the river:
 
 ```csharp
 var spring = new Spring();
-spring.EnableDevServer(); // starts WebSocket on ws://127.0.0.1:9222
+IDisposable devServer = spring.EnableDevServer(); // starts WebSocket on ws://127.0.0.1:9222
 
 IRzeka rzeka = spring.Create("MyGame");
+
+// On quit:
+devServer.Dispose();
 ```
 
+3. Clone this repository and `cd` into `rzeka/ui`
 3. Start the Eris UI:
 
 ```csharp
@@ -47,9 +54,9 @@ npm run dev
 
 4. Open `http://localhost:5173` in any browser
 
-The debugger auto-connects to the game's WebSocket server. If the game isn't running, it reconnects automatically every 3 seconds. All Rzeka instances created through the factory are picked up automatically.
+The debugger auto-connects to the game's WebSocket server. If the game isn't running, it reconnects automatically every 3 seconds.
 
-The `Rzeka.Dev` package is the only part that adds an external dependency (Fleck for WebSocket). Core remains dependency-free beyond `System.Reactive`. Remove the `Rzeka.Dev` reference for release builds - Eris continues recording internally, the WebSocket server simply isn't started.
+> 📜 On Firefox you might want to go to `about:config` and set the setting `network.websocket.delay-failed-reconnects` to `false`. Otherwise there will be a big delay between reconnection attempts. Dunno if same thing happens on Chrome.
 
 ## Running the Demo
 

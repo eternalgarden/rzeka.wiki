@@ -20,7 +20,19 @@ class EnemyDefeated : Matter
 }
 ```
 
+> 📜🧭 **Name matter in the past tense** - matter represents facts that already happened (`GameStarted`, `PlayerMoved`, `EnemyDefeated`). Reading a circumstance chain like `DamageReceived ← AttackLanded ← FireballCast` tells a coherent story.
+>
+> Two shapes to avoid:
+> - **Present continuous** (`GameLoading`) usually wants to be **state** instead - use `[HasState]` with a `State` suffix. Otherwise you end up re-emitting the same matter to mean "still loading," which is exactly what `[HasState]` exists to replace.
+> - **Imperative** (`StartGame`) usually wants to be a **request** instead - use a [Shuttle](API#-shuttle---async-requestresponse) Request/Response pair. The fact emitted *after* the request resolves is the past-tense matter (`GameStarted`).
+>
+> Smell test: "_X happened, and as a circumstance Y also happened._" If the sentence doesn't parse with your matter name in the X slot, it's probably state or a request wearing the wrong shape.
+>
+> **`Requested` vs `Request`.** Use past-tense `Requested` (`ScreenShakeRequested`, `HealthBarUpdateRequested`) for regular matter that asks for something fire-and-forget; reserve the noun `Request` for the `IRequest` half of a Shuttle pair (`SaveGameRequest`). The `-ed` vs `-t` ending doubles as a call-site cue: `Loom<…, FooRequested>` is one-way, `Shuttle<FooRequest, FooResponse>` is round-trip.
+
 > 📜🧨 Keep your Matter instances **immutable** - avoid mutable reference type fields. Eris holds references to emitted matter for the causal graph. Mutating after emission corrupts that history and can produce subtle bugs when multiple subscribers hold the same instance.
+
+> 📜🧨 **Mark non-serializable matter properties with `[JsonIgnore]`** (from `System.Text.Json.Serialization`). Eris's dev wire serializes the full matter instance; engine-native handles, IO objects, and throwing getters break serialization. The Shaped occurrence is dropped from the wire and a Horror surfaces in Eris instead.
 
 ## Circumstances
 
