@@ -1,4 +1,4 @@
-# 🖇️ Async Operations
+# 🪃 Async Operations
 
 Rzeka is single-threaded, but your game will have async operations - resource loading, network calls, save/load, etc. The pattern for handling these is:
 
