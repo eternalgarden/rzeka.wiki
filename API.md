@@ -6,6 +6,12 @@ All API methods accept a `who` object and return `IDisposable` to unregister. Ob
 
 `who` is the component that owns the subscription. Eris records it on every spell occurrence so the debugger can group spells under their source, and it's what shows up when you're tracing which part of your codebase produced a given matter. Passing `this` from inside a Node or component is the default; for static helpers or singletons, pass a stable object that won't disappear before the subscription does.
 
+### `rzeka.MainThread`
+
+`IRzeka` exposes the `IScheduler` you passed to `Spring.Create(name, mainThread: ...)` as `rzeka.MainThread`. Use it with `.ObserveOn(rzeka.MainThread)` to marshal back to the main thread after an `await` inside a `SelectMany` lambda. Conjuring spell outputs (Strand, Loom, Shuttle) are already auto-marshalled - this property is for the post-await case in your own user lambdas. See [Threading](Getting-Started#threading) in Getting Started.
+
+### Collecting subscriptions
+
 A common pattern is to collect them into rzeka's `CollectibleDisposable`:
 
 ```csharp
@@ -25,7 +31,7 @@ Loom and Weave API methods below have overloads that allow two input matter type
 Q += rzeka.Loom<A, B, Out>(
     this,
     (a, b) =>
-        a.WithLatestFrom(b, rzeka.Scry<C>())
+        a.WithLatestFromMatter(b, rzeka.Scry<C>())
          .Select((aVal, bVal, cVal) => new Out(...))
 );
 ```
@@ -92,7 +98,7 @@ Q += rzeka.Loom<HealthChanged, HealthBarUpdateRequested>(
 // Produce a rendering update whenever position OR animation state changes
 Q += rzeka.Loom<PositionChanged, AnimationStateChanged, RenderUpdateRequested>(
     this,
-    (positions, animations) => positions.CombineLatest(animations)
+    (positions, animations) => positions.CombineLatestMatter(animations)
         .Select(t => new RenderUpdateRequested(t.Item1.Position, t.Item2.Clip))
 );
 ```
@@ -101,11 +107,50 @@ Q += rzeka.Loom<PositionChanged, AnimationStateChanged, RenderUpdateRequested>(
 Q += rzeka.Loom<InputEvent, PhysicsState, GameState, MovementCommand>(
     this,
     (inputs, physics, game) => inputs
-        .CombineLatest(physics, game)
+        .CombineLatestMatter(physics, game)
         .Select(/* ... */)
 );
 ```
 For neither Loom or Weave overloads with more than three input-matter types
+
+> 📜🧨 **The lambda must chain from every declared input observable.** Every declared input type is passed to the lambda as an `IObservable<T>` - the Loom wires those observables into the subscription chain to track which matter triggered each output. If you ignore an input and return an independent `Observable` generator instead, that generator fires at wiring time (when the river gets a source for the input type), not when the input actually emits, and causality breaks.
+
+```csharp
+// Wrong: Observable.Return fires at wiring time, GameReadyToLoad never triggers it
+Q += rzeka.Loom<GameReadyToLoad, PlayerScoreState>(
+    this,
+    events => Observable.Return(new PlayerScoreState(0))
+);
+
+// Correct: use _ to discard the value when you only care about the trigger
+Q += rzeka.Loom<GameReadyToLoad, PlayerScoreState>(
+    this,
+    events => events.Select(_ => new PlayerScoreState(0))
+);
+```
+
+The same applies to other cold generators used as the root of the lambda (`Observable.Never`, `Observable.Empty`, `Observable.Interval`, etc.). The one legitimate exception is `Observable.Create` or `Observable.FromAsync` *inside a `SelectMany`* - that is the pattern for async operations where the input event triggers async work. See [Async Operations](Async-Operations).
+
+**For multi-input Looms, all declared inputs must be subscribed to.** If your Loom2 or Loom3 lambda only chains from a subset of the declared types, wire the rest in via `WithLatestFromMatter` or `CombineLatestMatter`:
+
+```csharp
+// Wrong: state is declared but never subscribed to - only collected is used
+rzeka.Loom<PlayerScoreState, StarCollected, PlayerScoreState>(
+    this,
+    (state, collected) => collected.Select(_ => new PlayerScoreState(99))
+);
+
+// Correct: subscribe to state via WithLatestFromMatter so both inputs are wired in
+rzeka.Loom<PlayerScoreState, StarCollected, PlayerScoreState>(
+    this,
+    (state, collected) =>
+        collected
+            .WithLatestFromMatter(state)
+            .Select(pair => new PlayerScoreState(pair.Item2.Score + 1))
+);
+```
+
+**Runtime detection.** Rzeka tracks whether each declared input observable was subscribed to as part of the returned chain. If any declared input goes unused and output fires, a Horror is published to Eris identifying the spell and the unsubscribed type. For `[HasState]` output types this mistake is especially dangerous - it prematurely occupies the single-writer slot, causing a hard `InvalidOperationException` when the real reducer tries to register.
 
 ## 🧬 Weave - subscriber
 
@@ -125,7 +170,7 @@ Q += rzeka.Weave<PlayerDied>(
 ```csharp
 Q += rzeka.Weave<EquipmentChanged, PlayerStats>(
     this,
-    (equipment, stats) => equipment.WithLatestFrom(stats)
+    (equipment, stats) => equipment.WithLatestFromMatter(stats)
         .Subscribe(t => UpdateEquipmentUI(t.Item1, t.Item2))
 );
 ```
@@ -164,7 +209,7 @@ IObservable<PlayerDied> deaths = rzeka.Scry<PlayerDied>();
 ```csharp
 Q += rzeka.Shuttle<LoadSceneRequest, LoadSceneResponse>(
     this,
-    reqs => reqs.WithLatestFrom(rzeka.Scry<GameState>(), rzeka.Scry<Settings>())
+    reqs => reqs.WithLatestFromMatter(rzeka.Scry<GameState>(), rzeka.Scry<Settings>())
         .Select(ctx => /* build response from request + ambient context */)
 );
 ```
@@ -251,7 +296,7 @@ Q += rzeka.Loom<LevelCompletedEvent, ResultsScreenRequested>(
 Q += rzeka.Shuttle<LoadSceneRequest, LoadSceneResponse>(
     this,
     // The request remains the trigger, Scry'd matter is read as ambient context
-    reqs => reqs.WithLatestFrom(rzeka.Scry<GameState>(), rzeka.Scry<Settings>())
+    reqs => reqs.WithLatestFromMatter(rzeka.Scry<GameState>(), rzeka.Scry<Settings>())
         .Select(ctx =>
         {
             var (req, state, settings) = ctx;

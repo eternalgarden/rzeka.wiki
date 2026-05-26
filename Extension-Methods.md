@@ -30,19 +30,19 @@ Q += rzeka.Loom<DamageReceived, ScreenShakeRequested>(
         })
 );
 ```
-## WithLatestFrom / CombineLatest
+## WithLatestFromMatter / CombineLatestMatter
 
-Tuple-returning convenience overloads defined in `ScrollExtensions`, named after the standard Rx operators they wrap. Unlike the standard Rx versions, these take no result selector and always return a flat tuple - so if you see `.CombineLatest(other)` returning `(T1, T2)`, it's these overloads, not the standard Rx ones.
+Tuple-returning convenience overloads defined in `ScrollExtensions`. Unlike the standard Rx versions, these take no result selector and always return a flat tuple. The `Matter` suffix distinguishes them from `System.Reactive.Linq.ObservableEx` overloads that share the same parameter signature — without it, `CS0121` fires when both namespaces are in scope.
 
 ```csharp
-// WithLatestFrom: source is the trigger, other is "the current value of X"
+// WithLatestFromMatter: source is the trigger, other is "the current value of X"
 // Silently drops source emissions that arrive before other has ever emitted.
-source.WithLatestFrom(other) // → IObservable<(T1, T2)>
-source.WithLatestFrom(ctx1, ctx2) // → IObservable<(T1, T2, T3)>
+source.WithLatestFromMatter(other)        // → IObservable<(T1, T2)>
+source.WithLatestFromMatter(ctx1, ctx2)   // → IObservable<(T1, T2, T3)>
 
-// CombineLatest: emits whenever either stream fires, always pairing with the latest of the other
-streamA.CombineLatest(streamB) // → IObservable<(T1, T2)>
-streamA.CombineLatest(streamB, streamC) // → IObservable<(T1, T2, T3)>
+// CombineLatestMatter: emits whenever either stream fires, always pairing with the latest of the other
+streamA.CombineLatestMatter(streamB)             // → IObservable<(T1, T2)>
+streamA.CombineLatestMatter(streamB, streamC)    // → IObservable<(T1, T2, T3)>
 ```
 
 ## IsRespondingTo
