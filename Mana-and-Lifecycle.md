@@ -1,4 +1,4 @@
-# ⚗️ Mana & Lifecycle
+# 👻 Mana & Lifecycle
 
 > 📜 Mana is a spell's dependency satisfaction status. A spell *has mana* when every matter type it consumes has an active publisher in the river. It *loses mana* when one of its required types goes dark - no Strand, no Pluck source, no upstream Loom producing it.
 
