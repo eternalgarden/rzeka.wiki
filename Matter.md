@@ -1,6 +1,6 @@
 # 🪽 Matter - Events 🌟
 
-📜 **Matter is the base carrier of event data**. Every matter has a `Guid` (its unique identity) and a list of `Circumstances` (a collection of matter that led to the emission of this one).
+> 📜 **Matter is the base carrier of event data**. Every matter has a `Guid` (its unique identity) and a list of `Circumstances` (a collection of matter that led to the emission of this one).
 
 Extend `Matter` to define your own event types:
 
@@ -83,6 +83,6 @@ Two shapes to avoid:
  - **Present continuous** (`GameLoading`) usually wants to be **state** instead - use `[HasState]` with a `State` suffix. Otherwise you end up re-emitting the same matter to mean "still loading," which is exactly what `[HasState]` exists to replace.
  - **Imperative** (`StartGame`) usually wants to be a **request** instead - use a [Shuttle](API#-shuttle---async-requestresponse) Request/Response pair. The fact emitted *after* the request resolves is the past-tense matter (`GameStarted`).
 
-🧚🏻‍♀️ Fairy infestation test: "_X happened, and as a result Y also happened._" If the sentence doesn't parse with your matter names, it's probably state or a request wearing the wrong shape.
+🧚🏻‍♀️ **Fairy infestation test**: "_X happened, and as a result Y also happened._" If the sentence doesn't parse with your matter names, it's probably state or a request wearing the wrong shape.
 
 > 📜🧭 **`Requested` vs `Request`.** Use past-tense `Requested` (`ScreenShakeRequested`, `HealthBarUpdateRequested`) for regular matter that asks for something fire-and-forget, but reserve the noun `Request` for the `IRequest` half of a Shuttle pair (`SaveGameRequest`). The `-ed` vs `-t` ending doubles as a call-site cue: `Loom<…, FooRequested>` is one-way, `Shuttle<FooRequest, FooResponse>` is round-trip.
