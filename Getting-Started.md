@@ -1,5 +1,7 @@
 # 🌱 Getting Started
 
+> 📜 **New to Rx?** Rzeka is built on Rx.NET and assumes familiarity with the core operators (`Observable.Create`, `Subscribe`, `Select`, `SelectMany`, `ObserveOn`) and the `IScheduler` concept. If those are unfamiliar, skim the [official Rx.NET intro](https://github.com/dotnet/reactive) (or any short Rx primer) before going deeper. The wiki documents the *rzeka-specific* discipline layered on top of Rx, not Rx itself.
+
 Create a single river at startup and share its IRzeka reference with the systems that need it:
 
 ```csharp
