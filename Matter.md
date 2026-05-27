@@ -48,7 +48,7 @@ public class LoadSceneResponse : Response<LoadSceneRequest>
  - **Circumstance pollution**: matter lives in multiple `Circumstances` lists, mutationas mess up the causal [DAG](https://en.wikipedia.org/wiki/Directed_acyclic_graph) by causing rewrites within its nodes.
  - **Eris timeline confusion**: mutations between emission and serialization show up as drift in the recorded history.
 
-Two common ways the temptation appears, and the rzeka-native answer:
+Two common ways the temptation appears, and the rzeka-native answer is:
  - **"I want this to update over time and have everyone see the new value."** That's state, not an event. Mark the type `[HasState]` and evolve it through a reducer Loom - see [Attributes](Attributes#hasstate).
  - **"I want consumers to be able to call X on this matter."** X is a service the *consumer* depends on, not data that belongs on matter. Inject it using [Microsoft.Extensions.DependencyInjection](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection/basics) (or your preferred equivalent) and keep matter as data.
 
