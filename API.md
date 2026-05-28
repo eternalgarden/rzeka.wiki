@@ -37,7 +37,7 @@ Q += rzeka.Strand(
 <br><br>
 ## 🧬 Pluck - fire once publisher
 
-> 📜 Publish a single matter value into rzeka imperatively, without an ongoing stream.
+> 📜 Gently plucks a single matter into rzeka.
 
 ```csharp
 rzeka.Pluck(this, new GameStarted());
@@ -52,7 +52,7 @@ rzeka.Pluck(this, new GamePaused().WithCircumstances(triggeringEvent));
 <br><br>
 ## 🧬 Loom - transform
 
-> 📜 Listens to one or more streams and produces a new stream.
+> 📜 Looms one or more streams and into a single new stream.
 
 Use it for mapping, combining, and transforming matter. 
 
@@ -135,7 +135,7 @@ rzeka.Loom<PlayerScoreState, StarCollected, PlayerScoreState>(
 <br><br>
 ## 🧬 Weave - subscriber
 
-> 📜 Final subscriber - consumes streams and produces nothing.
+> 📜 Final subscriber - fishes whatever it needs from the river and weaves it into what it needs to fill its life's purpose.
 
 Use for final effects: rendering, audio, persistence, etc. Other publishing/transforming rzeka methods will already work on their own even if the final `.Weave()` subscriber is not active yet.
 
@@ -177,15 +177,15 @@ class ClockDisplayObserver : IObserver<GameClockTick>
 <br><br>
 ## 🧬 Scry - raw observable
 
-> 📜 Returns the raw `IObservable<T>` for a matter type - read-only access to the underlying stream, without registering a spell or holding ownership.
+> 📜 Lets you peek into the river without making yourself seen in return. It returns the raw `IObservable<T>` for a desired matter type - a read-only access to the underlying stream, without registering a known spell.
 
-Unlike the other API methods, Scry takes no `who` and returns no `IDisposable`. It is anonymous to Eris and doesn't do automatic circumstance tracking. Think of it a tool for reading additional matter from inside another spell.
+Unlike the other API methods, Scry takes no `who` and returns no `IDisposable`. It is anonymous to Eris and doesn't do automatic circumstance tracking. It is a tool for reading additional matter from within another (needy) spell.
 
 ```csharp
-IObservable<PlayerDied> deaths = rzeka.Scry<PlayerDied>();
+IObservable<SecretShared> secretsTheyDontKnowIKnow = rzeka.Scry<SecretShared>();
 ```
 
-**Main use - reading ambient context inside a Shuttle responder.** Shuttle has only one input slot (the request), so any state the handler needs to consult - game state, settings, world snapshot - has to come in via Scry:
+**Main use - reading additional context into a Shuttle responder.** Shuttle has only one input slot (the request), so any other data the spell needs to do its magic - game state, settings, world snapshot - has to come in though Scry (see the full pattern at [Multi-context Response using Scry](#multi-context-response-using-scry)):
 
 ```csharp
 Q += rzeka.Shuttle<LoadSceneRequest, LoadSceneResponse>(
@@ -195,12 +195,8 @@ Q += rzeka.Shuttle<LoadSceneRequest, LoadSceneResponse>(
 );
 ```
 
-See the full pattern at [Multi-context Response using Scry](#multi-context-response-using-scry).
 
 Scry also works inside Loom and Weave when you've exhausted their 3-input overloads and need a fourth stream, but that's rare in practice - Shuttle is the main raison d'être of Scry.
-
-> 📜🧨 Subscribing directly to a Scry'd stream is allowed but bypasses rzeka's lifecycle: the subscription is anonymous to Eris and you own its `IDisposable`. For anything that conceptually belongs to a `who`, prefer `Weave` so Eris can attribute and clean up properly.
-
 <br><br>
 ## 🧬 Shuttle - Async Request/Response
 
