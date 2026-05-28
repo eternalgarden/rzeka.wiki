@@ -18,7 +18,7 @@ rzeka.Whisper("Mysterious fairy appeared, she warns that the save slots are full
 rzeka.Whisper(exception);
 
 // Exception with a message
-rzeka.Whisper("Failed to go to heaven, exception);
+rzeka.Whisper("Failed to go to heaven oops.", exception);
 ```
 
 You can optionally attach `Matter` instances as circumstances, linking the message to the causal graph:
