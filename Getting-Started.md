@@ -7,7 +7,7 @@
 Create a single river at startup and share its IRzeka reference with the systems that need it:
 
 ```csharp
-IRzeka rzeka = new Spring().Create("Nile", mainThread); // "mainThread"? hmmm, see below!
+IRzeka rzeka = new Spring().Create("Styx", mainThread: ...); // "mainThread"? hmmm, see below!
 ```
 
 > 📜🧨 **One rzeka per application.** `Spring` enforces this - calling `Create` a second time throws an error. Circumstance chain tracking currently depends on a single shared context.
@@ -22,7 +22,7 @@ Rzeka normally lives for the application's lifetime, so you rarely dispose it. I
 
 ```csharp
 IRzeka rzeka = new Spring().Create(
-    name:                   "MyGame",
+    name:                   "Crash Bandicoot",
     mainThread:             MainThread,
     describeOwner:          who => (who as Node)?.Name,
     onUnhandledSourceError: (spell, ex) => GD.PrintErr(ex)
