@@ -19,17 +19,18 @@ Q += rzeka.Loom<EnemyDefeated, XpGranted>(
 );
 
 // Side effect + transform in one step
-Q += rzeka.Loom<DamageReceived, ScreenShakeRequested>(
+Q += rzeka.Loom<DamageReceived, ScreenShook>(
     this,
     damage => damage
         .Where(dmg => dmg.Amount > 15f)
         .Reacting(e =>
         {
             _camera.Shake(e.Amount);
-            return new ScreenShakeRequested(e.Amount);
+            return new ScreenShook(e.Amount);
         })
 );
 ```
+
 ## WithLatestFromMatter / CombineLatestMatter
 
 Tuple-returning convenience overloads defined in `ScrollExtensions`. Unlike the standard Rx versions, these take no result selector and always return a flat tuple. The `Matter` suffix distinguishes them from `System.Reactive.Linq.ObservableEx` overloads that share the same parameter signature — without it, `CS0121` fires when both namespaces are in scope.
@@ -50,12 +51,12 @@ streamA.CombineLatestMatter(streamB, streamC)    // → IObservable<(T1, T2, T3)
 Check whether a response corresponds to a specific request - `Ask` uses this internally to filter the response stream. Use it directly when you need a different lifecycle than Ask provides (e.g. observing every response to a long-lived request, or correlating inside a Weave you already own):
 
 ```csharp
-var myRequest = new InventoryRequest();
+var myRequest = new InventoryRequest("weapons");
 Q += rzeka.Weave<InventoryResponse>(
     this,
     responses => responses
         .Where(r => r.IsRespondingTo(myRequest))
-        .Subscribe(r => ShowInventory(r.Items))
+        .Subscribe(r => ShowWeaponsInventory(r.Items))
 );
 rzeka.Pluck(this, myRequest);
 ```
