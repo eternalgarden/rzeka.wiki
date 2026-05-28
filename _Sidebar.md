@@ -3,7 +3,7 @@
 - [🪞 Grimoire](Grimoire)
 - [💾 Installation](Installation)
 - [🌱 Getting Started](Getting-Started)
-- [🪽 Matter (events)](Matter)
+- [🪽 Matter](Matter)
 - [🧬 API](API)
   - [Strand](API#-strand---publisher)
   - [Pluck](API#-pluck---fire-once-publisher)
