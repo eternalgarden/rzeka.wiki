@@ -12,7 +12,9 @@ Three severity levels are available via `RzekaMessageType`:
 rzeka.Whisper("The Underworld loaded correctly, there is no turning back.");
 
 // With explicit severity
-rzeka.Whisper("Mysterious fairy appeared, she warns that the save slots are full.", RzekaMessageType.Hunch);
+rzeka.Whisper(
+    "Mysterious fairy appeared, she warns that the save slots are full.", 
+    RzekaMessageType.Hunch);
 
 // Exception - automatically Horror severity
 rzeka.Whisper(exception);
