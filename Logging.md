@@ -26,7 +26,10 @@ rzeka.Whisper("Failed to go to heaven oops.", exception);
 You can optionally attach `Matter` instances as circumstances, linking the message to the causal graph:
 
 ```csharp
-rzeka.Whisper("Cant set new moon phase when there is no moon.", RzekaMessageType.Horror, triggeringMatter);
+rzeka.Whisper(
+    "Cant set new moon phase when there is no moon.", 
+    RzekaMessageType.Horror, 
+    triggeringMatter); // 🌱 here!, it takes params [...]
 ```
 
 Rzeka itself uses `Whisper` internally for thread violations and stream errors, so they appear in Eris alongside your own messages.
