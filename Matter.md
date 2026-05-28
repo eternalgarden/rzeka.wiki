@@ -1,4 +1,4 @@
-# 🪽 Matter - Events 🌟
+# 🪽 Matter (events)
 
 > 📜 **Matter is the base carrier of event data**. Every matter has a `Guid` (its unique identity) and a list of `Circumstances` (a collection of matter that led to the emission of this one).
 
