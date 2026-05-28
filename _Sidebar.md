@@ -11,7 +11,7 @@
   - [Weave](API#-weave---subscriber)
   - [Scry](API#-scry---raw-observable)
   - [Shuttle](API#-shuttle---async-requestresponse)
-  - [Stamping rules](API#stamping-rules)
+  - [Circumstance rules](API#circumstance-rules)
 - [👻 Mana & Lifecycle](Mana-and-Lifecycle)
 - [🏹 Eris](Eris)
   - [Logging](Logging)
