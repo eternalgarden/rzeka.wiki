@@ -1,19 +1,26 @@
 # 🏹 Eris
 
-> 📜 Eris is rzeka's internal debugger princess. She records all spell lifecycle events (created, has mana, no mana, forgotten), every matter emission/receival occurence (along with their Circumstances) & every message/exception you send to rzeka. 
-> 
-> She watches with curiosity how your project turns into chaos, but since she is a kind goddess of it, she can and will show you the way out (only to wait for you to fall in again in a new fashion which brings her lighthearted joy).
+Eris is rzeka's internal debugger princess. She records all spell lifecycle events (created, has mana, no mana, forgotten), every matter emission/receival occurence (along with their Circumstances) & every message/exception you send to rzeka. 
 
-Eris runs in core and is always active, even in release builds.
+> 📜🧚🏻‍♀️ She watches with curiosity how your project turns into chaos, but since she is its rather kind goddess, she can and will show you the way out. Only to wait for you to fall into it again in a new fashion - and so the [lorentian butterfly](https://en.wikipedia.org/wiki/Lorenz_system) cycle continues.
 
 <!-- TODO: re-enable once WHDIG crash-dump format is properly implemented.
 "...so that diagnostic data is available for crash dumps ([WHDIG files](url))." -->
 
 ## Live Debugger
 
-Rzeka ships with a browser-based debugger that connects to your game over WebSocket. It shows matter flow and messages in real time - no in-game UI needed.
+Debugger is browser-based, it requires a separate `Rzeka.Dev` dependency (that you strip from production builds) and it connects to your game over WebSocket.
 
-> 📜🚧 Live spell status visualisation - including mana state and lifecycle transitions - is planned but not yet implemented in the UI. The occurrences are still recorded internally, only the in-browser visualisation is pending.
+Current features:
+- matter flow
+- matter casuality tree
+- logging
+
+It all works in real time and requires none in-game UI from you.
+
+> 📜🌱 **Godot sidenote**: It works both when you run the game in editor and just as well in your built game as long as you don't strop the `Rzeka.Dev` package from it (which you probably should do for your final production builds).
+
+> 📜🚧 Live spell status visualisation - including mana state and lifecycle transitions - is planned but not yet implemented in the UI.
 
 ### Setup
 
