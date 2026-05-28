@@ -58,7 +58,7 @@ Use it for mapping, combining, and transforming matter.
 
 > 📜🧨 Intentional side effects belong inside `.Reacting()` (see [Reacting](Extension-Methods#reacting)), not bare `.Do()` or `.Select(...)`.
 
-Loom automatically attaches the triggering input matter as a circumstance on the output. You do not need to call `.WithCircumstances()` manually - and if you do, it will override the automatic tracking (see [Stamping rules](#stamping-rules)).
+Loom automatically attaches the triggering input matter as a circumstance on the output. You do not need to call `.WithCircumstances()` manually - and if you do, it will override the automatic tracking (see [circumstance rules](#circumstance-rules)).
 
 **Single input:**
 ```csharp
@@ -285,27 +285,21 @@ Q += rzeka.Shuttle<LoadSceneRequest, LoadSceneResponse>(
         })
 );
 ```
-
-**Stamping rule for Shuttle responses.** If you stamp circumstances manually on the response, **include the request yourself**. If you do *not* stamp anything manually, Shuttle automatically stamps `[request]` for you.
-- The manual route is the only way to also record the additional context that shaped the response.
-- Forgetting the request in a manual stamp does not break `Ask` request/response casuality (but it does orphan the response from its triggering request in Eris matter graph view)
-
-> 📜🧨 Do not use `.Do()` or `.Reacting()` for internal state mutations inside a Shuttle - this can lead to race conditions since the response stream is shared among multiple potential requesting agents.
-
 <br><br>
-## 🧬 Stamping rules
+## 🧬 Circumstance rules
 
 > 📜 Quick reference for when rzeka attaches circumstances automatically vs when you must attach them yourself.
 
 **Where automatic tracking works:**
-- Synchronous Loom chains - the default, no action needed.
-- `Shuttle` responses - if the responder does not stamp manually, Shuttle attaches the triggering request as the circumstance for you. If the responder *does* stamp manually (e.g. to thread Scry'd context matter), Shuttle leaves your stamp alone - see the [Shuttle stamping rule](#shuttle---async-requestresponse).
+- Synchronous Loom chains - the default, most common, no action needed.
+- Shuttle responses - when you don't Scry any additional matter.
 
 **Where you must attach circumstances manually:**
 - Inside `Pluck` and `Ask` calls - pre-stamp the matter via `.WithCircumstances<T>(trigger)` when you have the triggering matter in scope.
 - Inside async boundaries within Loom - see [Async Operations](Async-Operations).
+- Shuttle responses - when you Scry additional matter in order to be able to produce the output. Don't forget to also attach the original request as circumstances.
 
 **Where circumstances are not touched:**
-- `Strand` - it is used for root matter emissions (e.g. caused by user input).
+- `Strand` - it is used for root matter emissions (e.g. caused by user input), so there can be no circumstances there.
 
 Manual stamping inside a Loom lambda (via `.WithCircumstances()`) is an **active decision to override the default tracking** - rzeka detects pre-attached circumstances and skips its automatic step.
