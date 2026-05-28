@@ -14,7 +14,7 @@ IRzeka rzeka = new Spring().Create("Styx", mainThread: ...); // "mainThread"? hm
 
 Rzeka normally lives for the application's lifetime, so you rarely dispose it. If you do need to do that - tests, hot-reload, multi-scene cleanup - `rzeka.Dispose()` releases Library and Eris cleanly.
 
-> 📜🧚🏻‍♀️ The name passed to Create serves currently a purely mythical role, it has no direct usage in rzeka codebase, but one should have the capacity to name the river that they live along.
+> 📜🧚🏻‍♀️ The name passed to Create serves currently a purely mythological role, it has no direct usage in rzeka codebase, but one should have the capacity to name the river that they live along.
 
 ## Spring.Create parameters
 
