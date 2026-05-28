@@ -200,18 +200,18 @@ Scry also works inside Loom and Weave when you've exhausted their 3-input overlo
 <br><br>
 ## 🧬 Shuttle - Async Request/Response
 
-> 📜 Shuttle is rzeka's pattern for triggering operations and awaiting their outcomes - save/load, network calls, path computation, anything with latency or a success/failure result. Pair it with [`Ask`](#ask) on the caller side.
+> 📜 Shuttles are neat little fairies that specialized in questions that need time before they can be answered. You interact with them by simply [.Ask()ing](#ask---request-side). 
 
-For sync live state (player health, game settings, etc.), prefer [`[HasState]`](Attributes#hasstate) matter types instead.
+Shuttle a pattern for triggering operations and awaiting their outcomes - save/load, network calls, path computation, anything with latency or a success/failure result. For sync live state (player health, game settings, etc.), prefer [`[HasState]`](Attributes#hasstate) matter types instead.
 
-Shuttle operates on two specialised Matter types - extend them to define your round-trip pair:
+Shuttle operates on two specialised Matter types, together they define a round-trip pair, one won't work without the other:
 
 ```csharp
 class SaveGameRequest : Request { }
 
 class SaveGameResponse : Response<SaveGameRequest>
 {
-    public SaveGameResponse(SaveGameRequest request, bool wasSuccessful)
+    public SaveGameResponse(SaveGameRequest request, string saveTbool wasSuccessful)
         // The `: base(request, wasSuccessful)` constructor call is required.
         : base(request, wasSuccessful) { }
 }
