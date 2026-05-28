@@ -42,7 +42,7 @@ IDisposable devServer = spring.EnableDevServer(); // starts WebSocket on ws://12
 // But then after opening browser debugger you must suffix its localhost url with: #port9222
 #endif
 
-IRzeka rzeka = spring.Create("MyGame");
+IRzeka rzeka = spring.Create("Styx", mainThread);
 
 // On quit:
 rzeka.Dispose();
