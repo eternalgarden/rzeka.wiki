@@ -1,14 +1,17 @@
 # 🪃 Async Operations
 
-Rzeka is single-threaded, but your game will have async operations - resource loading, network calls, save/load, etc. The pattern for handling these is:
+Rzeka is single-threaded, but your crafted dimension will have async operations - resource loading, network calls, save/load, etc. The pattern for handling these is:
 
 1. Wrap the async API in `Observable.Create` to bring it into Rx
 2. Inside that wrapper, **manually attach circumstances** with `.WithCircumstances()` while you still have the triggering matter in scope
-3. **Return to the main thread** with `.ObserveOn(rzeka.MainThread)` after the async callback, before the result re-enters the user portion of the chain
+    - Rzeka's automatic circumstance attachment does **not** follow across an async magic boundary.
+    - Because by the time you generate a response another request might have already arrived.
+    - Nothing breaks if you don't attach the circumstances, simply Eris won't be able to track and show you the casual chain in those cases.
+3. **Return to the main thread** with `.ObserveOn(rzeka.MainThread)` after the async callback, which fires on a background thread, before the result re-enters the user portion of the chain
+    - This is actually very important and forgetting this wil mean breaking rzeka's single-threaded contract.
+    - Eris will loudly scream when that happens so make sure you are visiting her debugger realm often.
 
-Rzeka's automatic circumstance tracking cannot follow across an async boundary. Inside `Observable.Create`, the async callback fires later - potentially after other emissions have passed through the chain. By attaching circumstances manually at the point where you still hold the original trigger, you preserve the causal link.
-
-The same boundary also breaks rzeka's single-thread requirement. The async callback fires on a background thread, so emitting from inside it lands on a worker thread. `.ObserveOn(rzeka.MainThread)` shifts emissions back to the main thread before they re-enter the user chain.
+> 📜🌟 Reminder! Check out `SceneLoader.cs` [in the example rzeka game made in godot "little-river"](https://github.com/eternalgarden/little-river).
 
 > 📜 **What rzeka does for you, and where the user is responsible.** Conjuring spell outputs (Strand, Loom, Shuttle) are now structurally guaranteed on the main thread - rzeka auto-injects `.ObserveOn(mainThread)` at the end of every conjuring chain, so the next spell's input always arrives on the main thread. What rzeka *cannot* do is marshal the work happening inside your async lambda. Anything between an `await` (or async callback) and the spell output runs on whatever thread the async API returned on - that's where the user-side `.ObserveOn(rzeka.MainThread)` is load-bearing. See [Threading](Getting-Started#threading) for the full responsibility split.
 
