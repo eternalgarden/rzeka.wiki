@@ -2,7 +2,7 @@
 
 Eris is rzeka's internal debugger princess. She records all spell lifecycle events (created, has mana, no mana, forgotten), every matter emission/receival occurence (along with their Circumstances) & every message/exception you send to rzeka. 
 
-> 📜🧚🏻‍♀️ She watches with curiosity how your project turns into chaos, but since she is its rather kind goddess, she can and will show you the way out. Only to wait for you to fall into it again in a new fashion - and so the [lorentian butterfly](https://en.wikipedia.org/wiki/Lorenz_system) cycle continues.
+> 📜🧚🏻‍♀️ She watches with curiosity how your project turns into chaos, but since she is its rather kind goddess, she can and will show you the way out. Only to wait for you to fall into it in a new fashion again - and so the [lorentian butterfly](https://en.wikipedia.org/wiki/Lorenz_system) cycle continues.
 
 <!-- TODO: re-enable once WHDIG crash-dump format is properly implemented.
 "...so that diagnostic data is available for crash dumps ([WHDIG files](url))." -->
