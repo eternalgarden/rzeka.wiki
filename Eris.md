@@ -9,7 +9,9 @@ Eris is rzeka's internal debugger princess. She records all spell lifecycle even
 
 ## Live Debugger
 
-Debugger is browser-based, it requires a separate `Rzeka.Dev` dependency (that you strip from production builds) and it connects to your game over WebSocket.
+<https://github.com/user-attachments/assets/de5e608b-5123-47dd-99c4-996be5ff5259>
+
+Debugger is browser-based, it requires a separate `Rzeka.Dev` dependency and it connects to your game automatically over WebSocket when your game is running.
 
 Current features:
 - matter flow
@@ -18,7 +20,7 @@ Current features:
 
 It all works in real time and requires none in-game UI from you.
 
-> 📜🌱 **Godot sidenote**: It works both when you run the game in editor and just as well in your built game as long as you don't strop the `Rzeka.Dev` package from it (which you probably should do for your final production builds).
+> 📜🌱 **Godot sidenote**: Eris is available both when you run the game in editor and just as well in your built game.
 
 > 📜🚧 Live spell status visualisation - including mana state and lifecycle transitions - is planned but not yet implemented in the UI.
 
@@ -42,7 +44,7 @@ IDisposable devServer = spring.EnableDevServer(); // starts WebSocket on ws://12
 // But then after opening browser debugger you must suffix its localhost url with: #port9222
 #endif
 
-IRzeka rzeka = spring.Create("Styx", mainThread: ...);
+IRzeka rzeka = spring.Create("MyGame");
 
 // On quit:
 rzeka.Dispose();
@@ -59,14 +61,13 @@ devServer.Dispose();
 cd rzeka/ui
 npm install   # first time only
 npm run dev
-# then 
 ```
 
 4. Go in your browser to the localhost url that got printed in your terminal after `npm run dev`, by default `http://localhost:5173`.
 
 The debugger auto-connects to the game's WebSocket server. If the game isn't running, it attempts reconnection automatically every 3 seconds.
 
-> 📜 On Firefox you might want to go to `about:config` and set the setting `network.websocket.delay-failed-reconnects` to `false`. Otherwise there will be a big delay between reconnection attempts. Dunno if same thing happens on Chrome.
+> 📜🧨 On Firefox you might want to go to `about:config` and set the setting `network.websocket.delay-failed-reconnects` to `false`. Otherwise there will be a big delay between reconnection attempts. Dunno if same thing happens on Chrome.
 
 ### describeOwner
 
