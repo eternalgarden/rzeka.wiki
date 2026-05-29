@@ -6,6 +6,9 @@ All API methods accept a `who` object and return `IDisposable` to unregister. Ob
 
 `who` is the component that owns the subscription. Eris records it on every spell occurrence so the debugger can group spells under their source. Passing `this` from inside a Node or component is the default.
 
+![](https://media.githubusercontent.com/media/eternalgarden/rzeka/refs/heads/main/docs/code_aqua.png)
+> 📜🧚🏻‍♀️ rzeka code will make the characteristic waterfall 2D structures that go deep into your indentation while remaining very clear and readable. This depth might not be for everyone though. Personally I really prefer that to a 1D top-down wall of code-text, maybe you might like it too! _Screenshot info_: nvim, theme [Aquavium](https://github.com/T-b-t-nchos/Aquavium.nvim), semitransparent background, my messy dotfiles [here](https://github.com/mariaheine/dotfiles).
+
 ### Collecting subscriptions
 
 A common pattern is to collect them into rzeka's `CollectibleDisposable`:
