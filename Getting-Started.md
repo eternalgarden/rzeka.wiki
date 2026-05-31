@@ -58,7 +58,7 @@ public partial class LittleSource : Node
 
         Spring spring = new();
 
-        // See notes on Eris
+        // See notes on Eris debugger, you will want that only in dev builds
         Q += spring.EnableDevServer();
 
         Rzeka = spring.Create(
