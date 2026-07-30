@@ -8,7 +8,9 @@ dotnet add package EternalGarden.Rzeka
 
 ## Eris debugger (optional)
 
-For the browser-based [Eris](Eris) debugger, also install the dev server package - add it to dev builds only so the WebSocket server (Fleck) doesn't ship in release:
+For the browser-based [Eris](Eris) debugger, also install the dev server package.
+
+> ⚗️ Add it to dev builds only so the WebSocket server (Fleck) doesn't ship in release.
 
 ```python
 dotnet add package EternalGarden.Rzeka.Dev
