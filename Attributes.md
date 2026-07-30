@@ -2,7 +2,7 @@
 
 ## HasState
 
-A very important rzeka attribute that you will be using for your matter types that are supposed to hold on to the last emission of this matter type.
+> The attribute that you will be using for your matter types that are supposed to hold on to the last emission of this matter type.
 
 New spells that register with a need for such stateful matter will immediately receive its last instance.
 
