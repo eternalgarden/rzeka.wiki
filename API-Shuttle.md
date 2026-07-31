@@ -62,10 +62,6 @@ Use `Ask` extension method on rzeka.
 - It sends your request into the river.
 - Returns an observable that emits only the response to *your specific* request – not responses to other concurrent requests of the same type or even ones coming from the same spell where this `Ask` is defined.
 - When Ask(ing) you also have to manually stamp the request matter circumstances with `.WithCircumstances(...circumstances)`.
-- You will most likely always use `Ask` in one a lambda of one the following:
-  - `.SelectMany()` – to send a request as soon as a new matter coming triggers it
-  - `.Concat()` – to queue requests up
-  - `.Switch()` – to cancel a request midflight
 
 📜 **Flattening Asks**: Ask answers a single request, so inside a spell it is always flattened into the chain.
 - `.SelectMany(evt => rzeka.Ask(...))` - requests overlap, responses arrive as they complete
