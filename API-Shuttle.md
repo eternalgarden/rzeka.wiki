@@ -2,11 +2,11 @@
 
 # 🧬 Shuttle - Async Request/Response
 
-> 📜 Shuttles are neat little fairies that specialized in questions that need time before they can be answered. You interact with them by simply [.Ask()ing](#ask---request-side). 
+> 📜 Shuttles are neat little fairies that specialized in **_questions that need some time_** before they can be answered. You interact with them by simply [.Ask()ing](#ask---request-side). 
 
-Shuttle is a pattern for triggering operations and awaiting their outcomes - save/load, network calls, path computation, anything with latency or a success/failure result. For sync live state (player health, game settings, etc.), prefer [`[HasState]`](Attributes#hasstate) matter types instead.
-
-Shuttle operates on two specialised Matter types, together they define a round-trip pair, one won't work without the other:
+- Shuttle is a pattern for triggering operations and awaiting their outcomes – save/load, network calls, path computation, anything with latency or a success/failure result. 
+- For sync live state (player health, game settings, etc.), prefer [`[HasState]`](Attributes#hasstate) matter types instead.
+- Shuttle operates on two specialised Matter types (`Request` and `Response<T>`), it is a round-trip pair so you need to define both.
 
 ```csharp
 class SaveGameRequest : Request { }
