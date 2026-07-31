@@ -65,7 +65,14 @@ Use `Ask` extension method on rzeka.
 - You will most likely always use `Ask` in one a lambda of one the following:
   - `.SelectMany()` – to send a request as soon as a new matter coming triggers it
   - `.Concat()` – to queue requests up
-  - `.Switch()` – to cancel a request midflight 
+  - `.Switch()` – to cancel a request midflight
+
+📜 **Flattening Asks**: Ask answers a single request, so inside a spell it is always flattened into the chain.
+- `.SelectMany(evt => rzeka.Ask(...))` - requests overlap, responses arrive as they complete
+- `.Select(evt => rzeka.Ask(...)).Concat()` - requests queue up, one at a time, in order
+- `.Select(evt => rzeka.Ask(...)).Switch()` - a new trigger cancels the request still in flight
+  - Works only if the async work was wrapped in Observable.FromAsync(ct => ...) and honours the token.
+  - Without the ct overload Switch just drops the subscription: the orphaned work runs to completion, spending network and CPU, and its response goes nowhere.
 
 ```csharp
 // Inside a Loom: on level completion, save then show results
@@ -88,11 +95,11 @@ Q += rzeka.Loom<LevelCompletedEvent, GameSaved>(
 📜 **Don't nest Asks.**
 - Every Ask nested inside a lambda is another cause auto-tracking cannot see, so each hop needs another own manual stamp – messy – and in Eris the whole chain collapses into a single spell occurrence.
 - This makes you lose the step-by-step story.
-- Decompose into separate Looms and Shuttles: each step gets its own attribution and its causality flows automatically.
+- The solution is to decompose into separate Looms and Shuttles.
 
 ## Multi-context Response using Scry
 
-When the response depends on more than just the request, pull the additional matter in via Scry – sampled when the request arrives, before the async work starts.
+When the response depends on more than just the request, pull the additional matter in with `Scry` – sampled when the request arrives, before the async work starts.
 
   ```csharp
   Q += rzeka.Shuttle<LoadSceneRequest, LoadSceneResponse>(
