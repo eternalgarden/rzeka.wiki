@@ -32,7 +32,10 @@ class SaveGameResponse : Response<SaveGameRequest>
 
 Register a handler with `Shuttle`.
 - Shuttle's primary use case crosses an async boundary, so wrap the operation in `Observable.Create`. 
-- Note there is **no manual circumstance stamping** here - the response carries `req`, and rzeka records it as the cause for you:
+- Note there is **no** manual circumstance stamping here – the response's instance carries `req`, and rzeka records it as the cause for you.
+  - You only stamp circumstances on a Shuttle response when it has **other causes** apart from the request – e.g. ambient state you pulled in via `Scry` (see below [Multi-context Response using Scry](#multi-context-response-using-scry)).
+  - The request itself is always handled automatically – stamping it too is harmless, rzeka dedupes it.
+- Example:
 
 ```csharp
 Q += rzeka.Shuttle<SaveGameRequest, SaveGameResponse>(
@@ -50,8 +53,6 @@ Q += rzeka.Shuttle<SaveGameRequest, SaveGameResponse>(
     )
 );
 ```
-
-> 📜 You only stamp circumstances on a Shuttle response when it has causes **beyond** the request - e.g. ambient state you pulled in via `Scry` (see [Multi-context Response using Scry](#multi-context-response-using-scry)). The request itself is always handled automatically. If your async callback also does engine work (touching the scene tree, etc.), that's a separate concern - see the threading rules in [Async Operations](Async-Operations).
 
 ### Ask - Request Side
 
