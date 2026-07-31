@@ -101,6 +101,11 @@ Q += rzeka.Loom<LevelCompletedEvent, GameSaved>(
 
 When the response depends on more than just the request, pull the additional matter in with `Scry` – sampled when the request arrives, before the async work starts.
 
+**📜🏹 Only Scry `[HasState]` types as ambient context.**
+- `WithLatestFromMatter` silently drops the trigger if a context stream has not emitted yet – in a Shuttle that means the request vanishes, no response is ever produced, and the Ask caller waits forever with no error. 
+- `[HasState]` matter always carries a current value, so this cannot happen.
+
+**📜 Example**:
   ```csharp
   Q += rzeka.Shuttle<LoadSceneRequest, LoadSceneResponse>(
       this,
@@ -133,11 +138,7 @@ When the response depends on more than just the request, pull the additional mat
 
 **📜 Keep .Catch inside the SelectMany.**
 - Scoped there, a failure ends one request and the Shuttle lives on. 
-- Moved outside, the first failure kills the whole spell and every later request goes unanswered.
-
-**📜 Only Scry `[HasState]` types as ambient context.**
-- WithLatestFromMatter silently drops the trigger if a context stream has not emitted yet - in a Shuttle that means the request vanishes, no response is ever produced, and the Ask caller waits forever with no error. 
-- `[HasState]` matter always carries a current value, so this cannot happen.
+- Moved outside, the first failure **kills the whole spell** and every later request goes unanswered.
 
 
 ---
