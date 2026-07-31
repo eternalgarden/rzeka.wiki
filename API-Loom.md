@@ -2,15 +2,9 @@
 
 # 🧬 Loom - transform
 
-> 📜 Looms one or more streams and into a single new stream.
+> Looms one or more streams and into a single new stream. Use it for mapping, combining, and transforming matter. 
 
-Use it for mapping, combining, and transforming matter. 
-
-> 📜🧨 Intentional side effects belong inside `.Reacting()` (see [Reacting](Extension-Methods#reacting)), not bare `.Do()` or `.Select(...)`.
-
-Loom automatically attaches the triggering input matter as a circumstance on the output. You do not need to call `.WithCircumstances()` manually - and if you do, it will override the automatic tracking (see [circumstance rules](API#-circumstance-rules)).
-
-**Single input:**
+**📜 Single input example:**
 ```csharp
 // Transform health change events into UI update events
 Q += rzeka.Loom<MoonPositionChanged, SpellPowerChanged>(
@@ -22,7 +16,11 @@ Q += rzeka.Loom<MoonPositionChanged, SpellPowerChanged>(
 );
 ```
 
-**Two inputs - combine latest:**
+📜 **Circumstance tracking**
+- Loom automatically attaches the triggering input matter as a circumstance on the output – but only matter arriving through its **declared input slots**. 
+- Anything you reach for from within the lambda (an [Ask]() response, [Scry]()'d state or async callback result) is invisible to the automatic tracking and must be stamped manually (see [circumstance rules](API#-circumstance-rules)).
+
+📜 **Two inputs using [CombineLatestMatter](extension-methods):**
 ```csharp
 Q += rzeka.Loom<SpellPowerChanged, ActiveBuffsState, BuffsStrengthUpdateRequested>(
     this,
@@ -41,6 +39,8 @@ Q += rzeka.Loom<InputEvent, PhysicsState, GameState, MovementCommand>(
 );
 ```
 
+
+> 📜🧨 Intentional side effects belong inside `.Reacting()` (see [Reacting](Extension-Methods#reacting)), not bare `.Do()` or `.Select(...)`.
 ### Loom input chaining requirement
 
 > 📜🧨 **The lambda must chain from every declared input observable.** Every matter type you request in your Loom call is passed to your lambda spell as an `IObservable<T>`. If you ignore an input and return an independent `Observable` generator instead, that generator fires at an incorrect time, not when the requested input actually arrives, and so the causality breaks.
