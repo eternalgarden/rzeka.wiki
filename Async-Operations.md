@@ -1,9 +1,8 @@
 # 🪃 Async Operations
 
-Rzeka is single-threaded, but your crafted dimension will have async operations - resource loading, network calls, save/load, etc. The pattern for handling these is:
+> Rzeka is single-threaded, but your weaving projects will need async operations – resource loading, network calls, save/load, etc. There is a pattern for that in rzeka. You can find an example of the `SceneLoader` in the ["little-river"](https://github.com/eternalgarden/little-river).
 
-> 📜🌟 Reminder! Check out `SceneLoader.cs` [in the example rzeka game made in godot "little-river"](https://github.com/eternalgarden/little-river).
-
+Pattern:
 1. Wrap the async API in `Observable.Create` to bring it into Rx.
 2. Inside that wrapper, **manually attach circumstances** with `.WithCircumstances()` while you still have the triggering matter in scope.
     - Rzeka's automatic circumstance attachment does **not** follow across an async magic boundary.
