@@ -100,7 +100,7 @@ Once you summoned your rzeka, you are ready to shape Matter.
 
 The `mainThread` scheduler does two jobs:
 
-1. **Automatically set every output matter back to the main thread.** Every Strand, Loom, and Shuttle has `.ObserveOn(mainThread)` injected just before publishing matter.
+1. **Automatically set every output matter back to the main thread.** Every Strand, Loom, and Shuttle has `.ObserveOn(mainThread)` injected just before publishing matter. How cheap that is depends on the scheduler you provide - see [Picking a main-thread scheduler](Godot-Integration#picking-a-main-thread-scheduler).
 2. **Surfaces as `rzeka.MainThread`.** For the post-await case in your own lambdas - awaits resume on arbitrary threads, so you need to get them back on the main thread yourself:
 
 ```csharp

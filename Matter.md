@@ -59,7 +59,7 @@ Two common ways the temptation appears, and the rzeka-native answer is:
 
 📜 **Circumstances describe context of a given matter emission.**
  
-They are usually attached automatically, but there are situations where you have to do it manually, to read more on that see [Stamping rules](API#stamping-rules). Nothing horrible happens if you forget it, game runs fine, but [Eris, rzeka's debugger](Eris) will lose casuality tracking in such situations.
+They are usually attached automatically, but there are situations where you have to do it manually, to read more on that see [Circumstance rules](API#-circumstance-rules). Nothing horrible happens if you forget it, game runs fine, but [Eris, rzeka's debugger](Eris) will lose casuality tracking in such situations.
 
 For example, a `DamageDealt` matter could carry the `AttackExecuted` that triggered it as a circumstance.
 - This allows you to track the causality chains through Eris.
@@ -81,7 +81,7 @@ bool causedByDragon = damage.IsCircumstancedBy(attack); // true
 
 Two shapes to avoid:
  - **Present continuous** (`GameLoading`) usually wants to be **state** instead - use `[HasState]` with a `State` suffix. Otherwise you end up re-emitting the same matter to mean "still loading," which is exactly what `[HasState]` exists to replace.
- - **Imperative** (`StartGame`) usually wants to be a **request** instead - use a [Shuttle](API#-shuttle---async-requestresponse) Request/Response pair. The fact emitted *after* the request resolves is the past-tense matter (`GameStarted`).
+ - **Imperative** (`StartGame`) usually wants to be a **request** instead - use a [Shuttle](API-Shuttle) Request/Response pair. The fact emitted *after* the request resolves is the past-tense matter (`GameStarted`).
 
 🧚🏻‍♀️ **Fairy infestation test**: "_X happened, and as a result Y also happened._" If the sentence doesn't parse with your matter names, it's probably state or a request wearing the wrong shape.
 
