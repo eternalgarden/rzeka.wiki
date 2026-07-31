@@ -63,7 +63,7 @@ They are usually attached automatically, but there are situations where you have
 
 For example, a `DamageDealt` matter could carry the `AttackExecuted` that triggered it as a circumstance.
 - This allows you to track the causality chains through Eris.
-- Or to check in your game logic if a given matter is caused by another using `someMatter.IsCircumstancedBy(anotherMatter)`.
+- Or to check in your game logic if a given matter is caused by another, anywhere up its circumstance chain, using `someMatter.IsCircumstancedBy(anotherMatter)`.
 
 ```csharp
 // pseudocode, just to show relations between matter, see API section for where you will actually instantiate matter
