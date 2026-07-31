@@ -4,11 +4,16 @@
 
 > 📜 Shuttles are neat little fairies that specialized in **_questions that need some time_** before they can be answered. You interact with them by simply [.Ask()ing](#ask---request-side). 
 
-- Shuttle is a pattern for triggering operations and awaiting their outcomes – save/load, network calls, path computation, anything with latency or a success/failure result. 
+Shuttle is a pattern for triggering operations and awaiting their outcomes – save/load, network calls, path computation, anything with latency or a success/failure result. 
 - For sync live state (player health, game settings, etc.), prefer [`[HasState]`](Attributes#hasstate) matter types instead.
 - Shuttle operates on two specialised Matter types (`Request` and `Response<T>`), it is a round-trip pair so you need to define both.
 
 ```csharp
+/* 
+ * 📜🧭 Since the two types are useless apart, it helps to keep them in one .cs file.
+ * SaveGameRR or SaveGameRequestResponse, whichever you prefer.
+ */ 
+
 class SaveGameRequest : Request { }
 
 class SaveGameResponse : Response<SaveGameRequest>
@@ -19,11 +24,15 @@ class SaveGameResponse : Response<SaveGameRequest>
 }
 ```
 
-The response carries a reference back to the original request - that's what lets `Ask` route replies to the correct caller (via [`IsRespondingTo`](Extension-Methods#isrespondingto)) when multiple requests of the same type are in flight. It's also why **you never stamp the request as a circumstance yourself**: rzeka reads it off the response and records it as the response's cause automatically, correct even across an async boundary or when several requests are in flight.
+- The response carries a reference back to the original request.
+  - That's what lets `Ask` route reply to the correct caller (via [`IsRespondingTo`](Extension-Methods#isrespondingto)) when multiple requests of same type are in flight. 
+  - It's also how the request is recorded as response's cause automatically, correct even across an async boundary.
 
-> 📜🧭 The suggested naming convention is to keep both types in the same `.cs` file suffixed with `RR`, like `SaveGameRR`.
+### Usage
 
-**Usage**: Register a handler with `Shuttle`. Shuttle's primary use case crosses an async boundary, so wrap the operation in `Observable.Create`. Note there is **no manual circumstance stamping** here - the response carries `req`, and rzeka records it as the cause for you:
+Register a handler with `Shuttle`.
+- Shuttle's primary use case crosses an async boundary, so wrap the operation in `Observable.Create`. 
+- Note there is **no manual circumstance stamping** here - the response carries `req`, and rzeka records it as the cause for you:
 
 ```csharp
 Q += rzeka.Shuttle<SaveGameRequest, SaveGameResponse>(
