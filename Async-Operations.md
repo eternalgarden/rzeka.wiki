@@ -1,115 +1,170 @@
 # 🪃 Async Operations
 
-> Rzeka is single-threaded, but your weaving projects will need async operations – resource loading, network calls, save/load, etc. There is a pattern for that in rzeka. You can find an example of the `SceneLoader` in the ["little-river"](https://github.com/eternalgarden/little-river).
+> 📜 Rzeka is single-threaded, but your weaving projects will need async operations - resource loading, network calls, save/load. Async work is welcome, it just has to enter the river through a defined door. You can find a working `SceneLoader` in the ["little-river"](https://github.com/eternalgarden/little-river).
 
-Pattern:
-1. Wrap the async API in `Observable.Create` to bring it into Rx.
-2. Inside that wrapper, **manually attach circumstances** with `.WithCircumstances()` while you still have the triggering matter in scope.
-    - Rzeka's automatic circumstance attachment does **not** follow across an async magic boundary.
-    - ^ Because by the time you generate a response another request might have already arrived.
-    - Nothing breaks if you don't attach the circumstances, simply Eris won't be able to track and show you the casual chain in those cases.
-3. **If you do engine work after the async boundary, return to the main thread** with `.ObserveOn(rzeka.MainThread)` *in front of that work*.
-    - The async callback fires on a background thread.
-    - Rzeka already moves the *emission* back to the main thread for you at the tail of every conjuring chain (Strand, Loom, Shuttle), so the matter is always published, the recorded occurrence is on the main thread, and the next spell's input always arrives on the main thread. You do **not** need `ObserveOn` just to emit safely.
-    - What rzeka *cannot* do is move the work happening **inside** your lambda after the `await` / callback - any Node access, property read, or scene-tree mutation there runs off-thread. That is where the user-side `.ObserveOn(rzeka.MainThread)` is load-bearing, and it must sit *before* that work.
+Two questions come up every time you cross an async boundary, and they are independent of each other:
 
-> 📜 **What rzeka does for you, and where the user is responsible.** Conjuring spell outputs (Strand, Loom, Shuttle) are structurally guaranteed on the main thread - rzeka auto-injects `.ObserveOn(mainThread)` at the end of every conjuring chain, *before* it records the `MatterOccurence` and publishes into the river. So the emission, the occurrence, and the next spell's input all land on the main thread no matter what thread your async callback fired on. What rzeka *cannot* do is move the work happening **inside** your async lambda back onto the main thread. Anything you do after an `await` (or inside an async callback) - especially engine calls - runs on whatever thread the async API returned on, and rzeka's tail hop is downstream of it, so it can't save you. That's where a user-side `.ObserveOn(rzeka.MainThread)`, placed *before* the engine work, is load-bearing. See [Threading](Getting-Started#threading) for the full responsibility split.
+| Question | Answered in |
+| --- | --- |
+| Which spell should hold the async work? | [Async request/response belongs to Shuttle](#-async-requestresponse-belongs-to-shuttle) |
+| Which thread does my code run on? | [The one guarantee](#-the-one-guarantee-and-where-it-stops) |
+| Does causality survive the boundary? | [What still needs manual stamping](#-what-still-needs-manual-stamping) |
 
-```csharp
-// Wrap an async engine operation as an Observable
-internal static class ResourceLoaderObservable
-{
-    public static IObservable<LoadSceneResponse> ObservableAsyncSceneLoad(
-        this IObservable<LoadSceneRequest> source,
-        SceneArchive sceneArchive,
-        IScheduler mainThread)
-    {
-        return Observable.Create<LoadSceneResponse>(observer =>
-        {
-            return source.Subscribe(request =>
-            {
-                SceneDescriptor descriptor = sceneArchive
-                    .GetSceneDescriptor(request.SceneType, request.SceneVersion);
+<br><br>
+## 🪃 The one guarantee (and where it stops)
 
-                // Async boundary - this callback fires later, on whatever
-                // thread the engine's loader returns on
-                BeginAsyncSceneLoad(descriptor, handle =>
-                {
-                    LoadSceneResponse response = handle.Succeeded
-                        ? new LoadSceneResponse(request, handle.Result)
-                        : new LoadSceneResponse(request);
+> 📜 Rzeka wraps *the observable your lambda returns* with `.ObserveOn(mainThread)` - before it records the occurrence and publishes into the river.
 
-                    // Manually attach circumstances - we still have `request` in scope
-                    response = response.WithCircumstances<LoadSceneResponse>(request);
+**What that guarantees.** The emission, the recorded `MatterOccurence`, and every downstream spell's input all land on the main thread, no matter which thread your async callback fired on. You never need an `ObserveOn` just to emit matter safely.
 
-                    // This callback only builds a matter and emits it - no engine
-                    // calls here, so no ObserveOn is needed. Rzeka shifts this
-                    // OnNext back onto the main thread at the tail of the spell chain.
-                    observer.OnNext(response);
-                });
-            });
-        });
-    }
-}
-```
+**Where it stops.** Everything *inside* your chain - the callback body, the code after an `await`, your own `Select` / `Do` / `Reacting` - runs wherever the async API left you. Rzeka's hop sits downstream of all of it, so it cannot move that work for you.
 
-Then use it inside a Loom normally:
+> 📜🧵 If matter ever gets recorded while off the main thread, Eris whispers an **"Off-thread matter"** Horror naming the type and the spell. In practice that means you plucked from a worker thread - conjuring spells hop first, so they never trip it. A `Pluck` is the one publisher that is deliberately *not* marshalled (it is a synchronous one-shot; queuing it would lose the emission), so it is also the only way a Weave can end up running off the main thread.
+
+<br><br>
+## 🪃 Ingredient or consequence?
+
+> 📜 The one question that decides whether you need `.ObserveOn(rzeka.MainThread)` at all.
+
+Ask what the engine call *is* to the matter you are about to emit:
+
+| The engine call is... | Example | Where it goes | Needs `ObserveOn`? |
+| --- | --- | --- | --- |
+| a **consequence** of the matter | adding the loaded scene to the tree, playing a sound, updating a label | a [Weave](API-Weave) | **No.** Weaves run on whatever thread published the matter - and every conjuring spell hops first, so that is the main thread |
+| an **ingredient** of the matter | instantiating the node the response will carry, reading a transform to decide what to emit | inside your spell's chain | **Yes**, immediately before the call |
+
+Most engine work is a consequence, so most async spells need no `ObserveOn` at all. Reach for the hop only when you cannot produce the matter without touching the engine first.
 
 ```csharp
-Q += rzeka.Loom<LoadSceneRequest, LoadSceneResponse>(
+// Consequence - the Shuttle produces matter, the Weave touches the engine.
+Q += rzeka.Shuttle<LoadSceneRequest, LoadSceneResponse>(this, /* ... */);
+
+Q += rzeka.Weave<LoadSceneResponse>(
     this,
-    requests => requests.ObservableAsyncSceneLoad(sceneArchive, rzeka.MainThread)
+    responses => responses
+        .Where(r => r.WasSuccessful)
+        .Subscribe(r => _sceneParent.AddChild(r.SceneInstance)) // already main thread
 );
 ```
 
-Because the output matter already has circumstances attached, Loom's automatic tracking steps aside and preserves them.
-
-> 📜⚙️ Note that `mainThread` is still passed in above even though the helper no longer calls `ObserveOn` itself - it's there for the moment you *do* add post-async engine work (see the next section). If your helper never touches the engine after the async boundary, you can drop the parameter entirely.
-
-## When the user-side `ObserveOn` is actually load-bearing
-
-The return to the main thread matters the moment you do **engine work between the async boundary and the spell output**. The canonical "build a matter and emit it" callback above does no engine work, so its emission is safe on its own. But if you need to touch the scene tree with the result, the work has to run on the main thread, and rzeka's tail hop is too late to help it:
-
 ```csharp
-return Observable.Create<LoadSceneResponse>(observer =>
-{
-    return source.Subscribe(request =>
-    {
-        BeginAsyncSceneLoad(descriptor, handle =>
-        {
-            // Still on the loader's background thread here.
-            LoadSceneResponse response = handle.Succeeded
-                ? new LoadSceneResponse(request, handle.Result)
-                : new LoadSceneResponse(request);
-
-            response = response.WithCircumstances<LoadSceneResponse>(request);
-            observer.OnNext(response);
-        });
-    });
-})
-.ObserveOn(mainThread)                          // ...return to the main thread first...
-.Do(r =>
-{
-    if (r.WasSuccessful)
-        someParentNode.AddChild(r.SceneInstance); // ...THEN touch the engine, safely.
-});
+// Ingredient - the response cannot be built without a main-thread engine call.
+reqs => reqs.SelectMany(req =>
+    Observable.FromAsync(ct => LoadPackedAsync(req.Path, ct))
+        .ObserveOn(rzeka.MainThread)                    // hop first...
+        .Select(packed => new LoadSceneResponse(req, packed.Instantiate())) // ...then the engine call
+)
 ```
 
-Here the `.ObserveOn(mainThread)` is genuinely load-bearing: without it, `AddChild` runs on the loader's worker thread. The rule of thumb is - **return to the main thread in front of engine work, not in front of the river.** The river moves itself back on its own.
+> 📜🧨 An `.ObserveOn()` placed at the *end* of your lambda protects nothing - everything above it has already run, and rzeka is about to hop anyway. The hop must sit **in front of** the engine work, or not at all.
 
-## What goes wrong without each step
+<br><br>
+## 🪃 Async request/response belongs to Shuttle
 
-If you skip step 2 (manual stamping):
-- **Your game runs fine.** Nothing crashes, no errors.
-- **Eris's matter graph shows the response with `Missing` circumstances** - the causal link between request and response is broken in the debugger. You lose the ability to trace "what caused this response?" because the request never got recorded as a parent.
-- The damage is invisible at runtime; you only notice when you open Eris and the chain is fragmented.
+> 📜 If the async operation answers a question, it is a [Shuttle](API-Shuttle), not a [Loom](API-Loom).
 
-If you skip step 3 (`.ObserveOn(rzeka.MainThread)`) **but only do engine work after the async boundary without it**:
-- **That work runs on a worker thread.** Any Godot Node access (`AddChild`, property reads, scene-tree traversal) from inside your async callback or post-`await` code is undefined behavior - sometimes it works, sometimes it crashes with cryptic engine errors, sometimes it silently corrupts internal state.
-- **`CallDeferred` will paper over some cases** (it's safe to call from any thread), but property reads and inline mutations won't.
+Shuttle reads the request off the response (`Response<T>` carries its `T`) and records it as the cause. That stays correct across any async delay and with any number of requests in flight.
 
-A typical symptom in Godot: random crashes deep inside `Node.GetChild` or `Node.AddChild` calls that have nothing visibly wrong with them, recurring near the same async operation. If you see that pattern, check whether you're touching the engine inside an async callback without an `ObserveOn` in front of it.
+A Loom cannot do this. It tracks causality by remembering the **last input it saw** and stamping that at emission time - correct synchronously, but a race across an async boundary: if a second request arrives while the first is still loading, the first response gets stamped with the wrong cause. Rzeka will not warn you, the graph is simply wrong.
 
-> 📜🧵 **What you do *not* need to worry about.** Skipping `ObserveOn` on a callback that only builds a matter and emits it (like the first example) is harmless - the emission, the recorded `MatterOccurence`, and the next spell's input are all returned to the main thread for you by the tail hop. Eris will **not** raise an off-thread Horror in that case, because the occurrence is recorded after rzeka's internal `ObserveOn`. The off-thread warning is reserved for things rzeka genuinely can't shift back - notably off-thread `Pluck`.
+**Wrapping a callback-style engine API:**
 
-> 📜🧨 **Important:** Only use the manual-circumstance pattern (step 2) when crossing a genuine async boundary. For synchronous Loom chains, let Rzeka handle circumstances automatically - don't attach them manually "just in case", as that silently disables the automatic tracking for that emission.
+```csharp
+Q += rzeka.Shuttle<LoadSceneRequest, LoadSceneResponse>(
+    this,
+    reqs => reqs.SelectMany(req =>
+        Observable.Create<LoadSceneResponse>(observer =>
+        {
+            SceneDescriptor descriptor = _sceneArchive.GetSceneDescriptor(req.SceneType);
+
+            // Async boundary - this callback fires later, on the loader's thread
+            BeginAsyncSceneLoad(descriptor, handle =>
+            {
+                // No .WithCircumstances(req) here - the response carries req,
+                // and rzeka records it as the cause automatically.
+                observer.OnNext(handle.Succeeded
+                    ? new LoadSceneResponse(req, handle.Result)
+                    : new LoadSceneResponse(req));
+                observer.OnCompleted();
+            });
+
+            return Disposable.Empty;
+        })
+    )
+);
+```
+
+**Wrapping a `Task`-based API:**
+
+```csharp
+Q += rzeka.Shuttle<SaveGameRequest, SaveGameResponse>(
+    this,
+    reqs => reqs.SelectMany(req =>
+        Observable.FromAsync(ct => _saveSystem.SaveAsync(req.Slot, ct))
+            .Select(ok => new SaveGameResponse(req, ok))
+    )
+);
+```
+
+Pass the `CancellationToken` through as above. Disposal then cancels the real work, and rzeka's cancellation contract holds: an `OperationCanceledException` completes the sequence, it does not fault it. Never catch it and rethrow as something else.
+
+### Choosing the concurrency operator
+
+| You want | Operator |
+| --- | --- |
+| Run new requests in parallel, results as they complete | `.SelectMany(...)` |
+| Queue requests, one at a time, in order | `.Select(x => Observable.FromAsync(ct => ...)).Concat()` |
+| Cancel the previous request, latest wins | `.Select(x => Observable.FromAsync(ct => ...)).Switch()` |
+
+<br><br>
+## 🪃 What still needs manual stamping
+
+> 📜 Rzeka records what it can see. Anything you reach for *inside* a lambda is invisible to it.
+
+**Handled for you:**
+- The Shuttle request - always, across any async delay. Stamping it yourself is redundant (rzeka dedupes it).
+- Synchronous Loom chains - the declared inputs are stamped automatically.
+
+**You must stamp:**
+- Matter you pass to [`Pluck`](API-Pluck) or [`Ask`](API-Shuttle#ask---request-side) - stamp it *before* sending, while the trigger is in scope.
+- An `Ask` response or `Scry`'d state used inside a Loom lambda - these arrive from outside the declared input slots, so auto-tracking never sees them.
+- Context beyond the request on a Shuttle response - see [Multi-context Response using Scry](API-Shuttle#multi-context-response-using-scry).
+
+```csharp
+// Inside a Loom: both the trigger and the Ask response are real causes,
+// but only the trigger is a declared input - so the response must be stamped.
+Q += rzeka.Loom<GameReadyToLoad, GameLoaded>(
+    this,
+    ready => ready.SelectMany(evt =>
+        rzeka.Ask<LoadSceneRequest, LoadSceneResponse>(
+                this,
+                new LoadSceneRequest(path).WithCircumstances(evt))
+            .Select(res => new GameLoaded().WithCircumstances<GameLoaded>(evt, res)))
+);
+```
+
+> 📜🧨 Manual stamping inside a **Loom** overrides its automatic tracking for that emission - so never stamp "just in case" in a synchronous chain. A **Shuttle** response is different: the request is attached regardless, and a hand-stamped copy is deduped.
+
+<br><br>
+## 🪃 When it goes wrong
+
+| Symptom | Cause |
+| --- | --- |
+| Eris shows a response with missing or *wrong* circumstances | Async causality not stamped, or a Loom used where a Shuttle belongs |
+| Random crashes inside `Node.AddChild` / `GetChild`, always near one async operation | Engine work running on a worker thread - missing `ObserveOn` in front of it |
+| An **"Off-thread matter"** Horror in Eris | Matter recorded off the main thread, typically a `Pluck` from a worker thread |
+| An `Ask` that never returns | The response was built with a null request, so no caller can be matched to it (Eris whispers a Horror for this) |
+
+Missing causality never breaks your game - it only blinds Eris. Off-thread engine work is the one that actually crashes, and `CallDeferred` papers over mutations but not property reads.
+
+<br><br>
+## 🪃 Checklist
+
+1. Does the async work answer a request? → [Shuttle](API-Shuttle), never a Loom.
+2. Is the engine call a consequence of the matter? → put it in a [Weave](API-Weave) and forget about threads.
+3. Is it an ingredient? → `.ObserveOn(rzeka.MainThread)` immediately before it, never at the end of the chain.
+4. Did you reach for anything inside the lambda that is not a declared input? → stamp it with `.WithCircumstances<T>()`.
+5. Passing a `CancellationToken`? → use `Observable.FromAsync(ct => ...)` so disposal really cancels.
+
+---
+**See also**: [Shuttle](API-Shuttle) · [Loom](API-Loom) · [Weave](API-Weave) · [Threading](Getting-Started#threading) · [Godot Integration](Godot-Integration)
