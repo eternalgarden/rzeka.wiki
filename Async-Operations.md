@@ -79,7 +79,7 @@ reqs => reqs.SelectMany(req =>
 
 **Where it stops.** Everything *inside* your chain - the callback body, code after an `await`, your own `Select` / `Do` - runs wherever the async API left you. Rzeka's hop sits after all of it, so it cannot move that work for you.
 
-> 📜🧵 Publishing from a worker thread makes Eris whisper an **"Off-thread matter"** Horror. In practice that means a [`Pluck`](API-Pluck) - conjuring spells hop first, so they never trip it. It is also the only way a Weave ends up off the main thread.
+> 📜🧵 This holds for every publisher, including [`Pluck`](API-Pluck#plucking-from-a-worker-thread) - the one spell that cannot hop its own stream, so it schedules the whole call onto the main thread instead when you invoke it from a worker. You get a Hunch rather than a Horror, and the matter publishes a little later than it would on the main thread.
 
 <br><br>
 ## 🪃 Which spell holds the async work?
@@ -201,7 +201,7 @@ Q += rzeka.Loom<GameReadyToLoad, GameLoaded>(
 | --- | --- |
 | Eris shows a response with missing or *wrong* circumstances | Async causality not stamped, or a Loom used where a Shuttle belongs |
 | Random crashes inside `Node.AddChild` / `GetChild`, always near one async operation | Engine work running on a worker thread - missing `ObserveOn` in front of it |
-| An **"Off-thread matter"** Horror in Eris | Matter recorded off the main thread, typically a `Pluck` from a worker thread |
+| An **"Off-thread pluck"** Hunch in Eris | A [`Pluck`](API-Pluck#plucking-from-a-worker-thread) from a worker thread. Handled for you, but the value probably wants to come back through a Shuttle or Strand instead |
 | An `Ask` that never returns | The response was built with a null request, so no caller can be matched to it (Eris whispers a Horror for this) |
 | An `Ask` that never returns, but only under load | A `.Switch()` inside the Shuttle cancelled that request without answering it |
 | Cancellation "not working" - the token never fires | The `Switch` is on the `Ask` side, where it discards the answer but cannot stop the work |
