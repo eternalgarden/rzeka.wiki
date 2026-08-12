@@ -32,7 +32,7 @@ class SaveGameResponse : Response<SaveGameRequest>
 
 ### Response – Shuttle
 
-Register a handler with `Shuttle`.
+📜 Register a handler with `Shuttle` which will process `Requests` and provide `Responses` to them.
 - Shuttle's primary use case crosses an async boundary, so wrap the operation in `Observable.Create`. 
 - Note there is **no** manual circumstance stamping here – the response's instance carries `req`, and rzeka records it as the cause for you.
   - You only stamp circumstances on a Shuttle response when it has **other causes** apart from the request – e.g. ambient state you pulled in via `Scry` (see below [Multi-context Response using Scry](#multi-context-response-using-scry)).
@@ -58,7 +58,7 @@ Q += rzeka.Shuttle<SaveGameRequest, SaveGameResponse>(
 
 ### Request – Ask
 
-Use `Ask` extension method on rzeka.
+📜 Use `Ask` extension method on rzeka to send `Requests` to Shuttles.
 - It sends your request into the river.
 - Returns an observable that emits only the response to *your specific* request – not responses to other concurrent requests of the same type or even ones coming from the same spell where this `Ask` is defined.
 - When Ask(ing) you also have to manually stamp the request matter circumstances with `.WithCircumstances(...circumstances)`.
