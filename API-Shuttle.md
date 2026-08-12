@@ -28,12 +28,16 @@ class SaveGameResponse : Response<SaveGameRequest>
   - That's what lets `Ask` route reply to the correct caller (via [`IsRespondingTo`](Extension-Methods#isrespondingto)) when multiple requests of same type are in flight. 
   - It's also how the request is recorded as response's cause automatically, correct even across an async boundary.
 
+<br><br>
 ## Usage
 
 ### Response – Shuttle
 
 📜 Register a handler with `Shuttle` which will process `Requests` and provide `Responses` to them.
-- Shuttle's primary use case crosses an async boundary, so wrap the operation in `Observable.Create`. 
+- Shuttle's primary use case crosses an async boundary, so wrap the operation so that unsubscription can cancel it:
+  - `Observable.FromAsync(ct => ...)` for a `Task`-based API – one Task, one value, token wired for you.
+  - `Observable.Create<T>(async (observer, ct) => ...)` when you need several async steps or more than one emission.
+  - `Observable.Create<T>(observer => ...)` for a callback-style API – **return a disposable that really cancels**, never `Disposable.Empty`.
 - Note there is **no** manual circumstance stamping here – the response's instance carries `req`, and rzeka records it as the cause for you.
   - You only stamp circumstances on a Shuttle response when it has **other causes** apart from the request – e.g. ambient state you pulled in via `Scry` (see below [Multi-context Response using Scry](#multi-context-response-using-scry)).
   - The request itself is always handled automatically – stamping it too is harmless, rzeka dedupes it.
@@ -45,12 +49,17 @@ Q += rzeka.Shuttle<SaveGameRequest, SaveGameResponse>(
     reqs => reqs.SelectMany(req =>
         Observable.Create<SaveGameResponse>(observer =>
         {
-            _saveSystem.SaveAsync(success =>
+            var cts = new CancellationTokenSource();
+
+            _saveSystem.SaveAsync(cts.Token, success =>
             {
                 observer.OnNext(new SaveGameResponse(req, success));
                 observer.OnCompleted();
             });
-            return Disposable.Empty;
+
+            // Runs when the subscription is torn down - when the spell is
+            // disposed, or when an operator upstream drops this inner sequence.
+            return Disposable.Create(() => { cts.Cancel(); cts.Dispose(); });
         })
     )
 );
@@ -66,9 +75,15 @@ Q += rzeka.Shuttle<SaveGameRequest, SaveGameResponse>(
 📜 **Flattening Asks**: Ask answers a single request, so inside a spell it is always flattened into the chain.
 - `.SelectMany(evt => rzeka.Ask(...))` - requests overlap, responses arrive as they complete
 - `.Select(evt => rzeka.Ask(...)).Concat()` - requests queue up, one at a time, in order
-- `.Select(evt => rzeka.Ask(...)).Switch()` - a new trigger cancels the request still in flight
+- `.Select(evt => rzeka.Ask(...)).Switch()` - a new trigger **discards the response** still in flight
   - Works only if the async work was wrapped in Observable.FromAsync(ct => ...) and honours the token.
   - Without the ct overload Switch just drops the subscription: the orphaned work runs to completion, spending network and CPU, and its response goes nowhere.
+
+📜🧨 **`Switch` on the Ask side drops the response. It does not cancel the work.**
+- `Ask` subscribes a Weave to the response stream and then plucks the request into the river. Disposing that subscription tears down the Weave – the *listener*. The request is already in the river by then, and the Shuttle answering it is a separate, long-lived spell, so nothing reaches back into the work in flight.
+- **This holds even if the Shuttle wrapped its work in `Observable.FromAsync(ct => ...)` and honours the token.** The river is a hard cancellation boundary; a token cannot cross it. Do not let the presence of a `ct` convince you the work stopped.
+- What you get is correct latest-wins semantics *at the consumer*: the stale response never enters your chain. What you pay is the full network and CPU cost of the request you abandoned.
+- If that cost is unacceptable, the cancellation has to live inside the Shuttle – see [Cancelling inside a Shuttle](#cancelling-inside-a-shuttle).
 
 ```csharp
 // Inside a Loom: on level completion, save then show results
@@ -93,6 +108,7 @@ Q += rzeka.Loom<LevelCompletedEvent, GameSaved>(
 - This makes you lose the step-by-step story.
 - The solution is to decompose into separate Looms and Shuttles.
 
+<br><br>
 ## Multi-context Response using Scry
 
 When the response depends on more than just the request, pull the additional matter in with `Scry` – sampled when the request arrives, before the async work starts.
