@@ -1,30 +1,57 @@
 # 🪃 Async Operations
 
-> 📜 Rzeka is single-threaded, but your weaving projects will need async operations - resource loading, network calls, save/load. Async work is welcome, it just has to enter the river through a defined door. You can find a working `SceneLoader` in the ["little-river"](https://github.com/eternalgarden/little-river).
+> 📜 Rzeka is single-threaded, but your weaving projects will need async operations - resource loading, network calls, save/load. Async work is welcome, it just has to enter the river through a defined door.
 
-Two questions come up every time you cross an async boundary, and they are independent of each other:
+<br><br>
+## 🪃 The short version
 
-| Question | Answered in |
+Most async work in a game looks like this: something slow produces a result, and then something touches the engine with it. Put the slow part in a [Shuttle](API-Shuttle) and the engine part in a [Weave](API-Weave), and every threading question answers itself.
+
+```csharp
+// The slow part answers a question, so it belongs in a Shuttle.
+Q += rzeka.Shuttle<LoadSceneRequest, LoadSceneResponse>(
+    this,
+    reqs => reqs.SelectMany(req =>
+        Observable.FromAsync(ct => _loader.LoadAsync(req.Path, ct))
+            .Select(scene => new LoadSceneResponse(req, scene, true)))
+);
+
+// The engine part is a consequence of the result, so it belongs in a Weave.
+// Weaves already run on the main thread - nothing to arrange.
+Q += rzeka.Weave<LoadSceneResponse>(
+    this,
+    responses => responses
+        .Where(r => r.WasSuccessful)
+        .Subscribe(r => _sceneParent.AddChild(r.SceneInstance))
+);
+```
+
+If that is your situation, you are done - you do not need an `ObserveOn`, and the causality is recorded for you. A complete working `SceneLoader` in this shape lives in ["little-river"](https://github.com/eternalgarden/little-river).
+
+| If your case is less simple | Read |
 | --- | --- |
-| Which spell should hold the async work? | [Async request/response belongs to Shuttle](#-async-requestresponse-belongs-to-shuttle) |
-| Which thread does my code run on? | [The one guarantee](#-the-one-guarantee-and-where-it-stops) |
-| Does causality survive the boundary? | [What still needs manual stamping](#-what-still-needs-manual-stamping) |
+| I need to touch the engine to *build* the matter, not just react to it | [Threads: ingredient or consequence?](#-threads-ingredient-or-consequence) |
+| My async work does not answer a question, or I need it cancellable | [Which spell holds the async work?](#-which-spell-holds-the-async-work) |
+| My API uses callbacks, not `Task` | [Wrapping an async API](#-wrapping-an-async-api) |
+| A newer request should replace one already running | [Cancellation and the river](#-cancellation-and-the-river) |
+| Eris is showing me the wrong causes | [What still needs manual stamping](#-what-still-needs-manual-stamping) |
+| Something is already broken | [When it goes wrong](#-when-it-goes-wrong) |
 
 <br><br>
-## 🪃 The one guarantee (and where it stops)
+## 🪃 What actually goes wrong
 
-> 📜 Rzeka wraps *the observable your lambda returns* with `.ObserveOn(mainThread)` - before it records the occurrence and publishes into the river.
+> 📜 Which of the mistakes below actually deserve your attention.
 
-**What that guarantees.** The emission, the recorded `MatterOccurence`, and every downstream spell's input all land on the main thread, no matter which thread your async callback fired on. You never need an `ObserveOn` just to emit matter safely.
+Getting causality wrong **never breaks your game** - it only blinds Eris. The code runs fine; the graph just tells a story that isn't true, and you find out much later.
 
-**Where it stops.** Everything *inside* your chain - the callback body, the code after an `await`, your own `Select` / `Do` / `Reacting` - runs wherever the async API left you. Rzeka's hop sits downstream of all of it, so it cannot move that work for you.
+Getting threads wrong **crashes**. Engine work on a worker thread gives you the random, unreproducible failures inside `AddChild` / `GetChild` that look like they belong to something else.
 
-> 📜🧵 If matter ever gets recorded while off the main thread, Eris whispers an **"Off-thread matter"** Horror naming the type and the spell. In practice that means you plucked from a worker thread - conjuring spells hop first, so they never trip it. A `Pluck` is the one publisher that is deliberately *not* marshalled (it is a synchronous one-shot; queuing it would lose the emission), so it is also the only way a Weave can end up running off the main thread.
+So read the threading section carefully, and treat stamping as bookkeeping you can fix later.
 
 <br><br>
-## 🪃 Ingredient or consequence?
+## 🪃 Threads: ingredient or consequence?
 
-> 📜 The one question that decides whether you need `.ObserveOn(rzeka.MainThread)` at all.
+> 📜 One question decides whether you need `.ObserveOn(rzeka.MainThread)` at all.
 
 Ask what the engine call *is* to the matter you are about to emit:
 
@@ -34,18 +61,6 @@ Ask what the engine call *is* to the matter you are about to emit:
 | an **ingredient** of the matter | instantiating the node the response will carry, reading a transform to decide what to emit | inside your spell's chain | **Yes**, immediately before the call |
 
 Most engine work is a consequence, so most async spells need no `ObserveOn` at all. Reach for the hop only when you cannot produce the matter without touching the engine first.
-
-```csharp
-// Consequence - the Shuttle produces matter, the Weave touches the engine.
-Q += rzeka.Shuttle<LoadSceneRequest, LoadSceneResponse>(this, /* ... */);
-
-Q += rzeka.Weave<LoadSceneResponse>(
-    this,
-    responses => responses
-        .Where(r => r.WasSuccessful)
-        .Subscribe(r => _sceneParent.AddChild(r.SceneInstance)) // already main thread
-);
-```
 
 ```csharp
 // Ingredient - the response cannot be built without a main-thread engine call.
@@ -58,43 +73,36 @@ reqs => reqs.SelectMany(req =>
 
 > 📜🧨 An `.ObserveOn()` placed at the *end* of your lambda protects nothing - everything above it has already run, and rzeka is about to hop anyway. The hop must sit **in front of** the engine work, or not at all.
 
-<br><br>
-## 🪃 Async request/response belongs to Shuttle
+**Why that works.** Whatever observable your lambda hands back, rzeka moves onto the main thread before publishing it - so emissions, recorded occurrences and every downstream spell's input are safe whichever thread your callback fired on ([how it is wired](Getting-Started#threading)).
 
-> 📜 If the async operation answers a question, it is a [Shuttle](API-Shuttle), not a [Loom](API-Loom).
+**Where it stops.** Everything *inside* your chain - the callback body, code after an `await`, your own `Select` / `Do` - runs wherever the async API left you. Rzeka's hop sits after all of it, so it cannot move that work for you.
+
+> 📜🧵 Publishing from a worker thread makes Eris whisper an **"Off-thread matter"** Horror. In practice that means a [`Pluck`](API-Pluck) - conjuring spells hop first, so they never trip it. It is also the only way a Weave ends up off the main thread.
+
+<br><br>
+## 🪃 Which spell holds the async work?
+
+> 📜 If the async operation answers a question, it is a [Shuttle](API-Shuttle) - unless nobody but the asker cares, in which case a [Loom](API-Loom) with `.Switch()` is the one safe alternative.
 
 Shuttle reads the request off the response (`Response<T>` carries its `T`) and records it as the cause. That stays correct across any async delay and with any number of requests in flight.
 
-A Loom cannot do this. It tracks causality by remembering the **last input it saw** and stamping that at emission time - correct synchronously, but a race across an async boundary: if a second request arrives while the first is still loading, the first response gets stamped with the wrong cause. Rzeka will not warn you, the graph is simply wrong.
+A Loom generally cannot. It stamps the **last input it saw** at emission time - fine synchronously, but a race across an async boundary: if a second request arrives while the first is still loading, the first response gets the wrong cause. Rzeka will not warn you; the graph is simply wrong.
 
-**Wrapping a callback-style engine API:**
+**`.Switch()` is the exception**: it lets only the *newest* work finish, which is exactly what the Loom's stamping already assumes - so the cause comes out right. Loom + `Switch` is therefore the one arrangement that both cancels properly and stays honest, which is what constantly-superseded work wants: search-as-you-type, pathfinding against a moving target, thumbnails in a scrolling list.
 
-```csharp
-Q += rzeka.Shuttle<LoadSceneRequest, LoadSceneResponse>(
-    this,
-    reqs => reqs.SelectMany(req =>
-        Observable.Create<LoadSceneResponse>(observer =>
-        {
-            SceneDescriptor descriptor = _sceneArchive.GetSceneDescriptor(req.SceneType);
+| Arrangement | Cancellation | Causality |
+| --- | --- | --- |
+| Loom + `.SelectMany()` | – | **wrong** whenever requests overlap |
+| Loom + `.Switch()` | real | **correct** |
+| Shuttle + `.SelectMany()` | none from the caller | correct, always |
+| Shuttle + `.Switch()` | real | correct, but starves the superseded caller |
 
-            // Async boundary - this callback fires later, on the loader's thread
-            BeginAsyncSceneLoad(descriptor, handle =>
-            {
-                // No .WithCircumstances(req) here - the response carries req,
-                // and rzeka records it as the cause automatically.
-                observer.OnNext(handle.Succeeded
-                    ? new LoadSceneResponse(req, handle.Result)
-                    : new LoadSceneResponse(req));
-                observer.OnCompleted();
-            });
+> 📜🧵 Two limits on that row. Don't [`Pluck`](API-Pluck) into it from a worker thread - a `Pluck` skips the main-thread queue that keeps causes in order, and can attach one that isn't real. And it is tested for single-input Looms only; `Loom2` / `Loom3` track their inputs separately.
 
-            return Disposable.Empty;
-        })
-    )
-);
-```
+<br><br>
+## 🪃 Wrapping an async API
 
-**Wrapping a `Task`-based API:**
+**A `Task`-based API** - the easy case, and the one to prefer:
 
 ```csharp
 Q += rzeka.Shuttle<SaveGameRequest, SaveGameResponse>(
@@ -106,15 +114,54 @@ Q += rzeka.Shuttle<SaveGameRequest, SaveGameResponse>(
 );
 ```
 
-Pass the `CancellationToken` through as above. Disposal then cancels the real work, and rzeka's cancellation contract holds: an `OperationCanceledException` completes the sequence, it does not fault it. Never catch it and rethrow as something else.
+**A callback-style engine API** - wrap it in `Observable.Create`, and hand back something that can stop it:
 
-### Choosing the concurrency operator
+```csharp
+Q += rzeka.Shuttle<LoadSceneRequest, LoadSceneResponse>(
+    this,
+    reqs => reqs.SelectMany(req =>
+        Observable.Create<LoadSceneResponse>(observer =>
+        {
+            SceneDescriptor descriptor = _sceneArchive.GetSceneDescriptor(req.SceneType);
 
-| You want | Operator |
-| --- | --- |
-| Run new requests in parallel, results as they complete | `.SelectMany(...)` |
-| Queue requests, one at a time, in order | `.Select(x => Observable.FromAsync(ct => ...)).Concat()` |
-| Cancel the previous request, latest wins | `.Select(x => Observable.FromAsync(ct => ...)).Switch()` |
+            // Async boundary - this callback fires later, on the loader's thread
+            var handle = BeginAsyncSceneLoad(descriptor, result =>
+            {
+                // No .WithCircumstances(req) here - the response carries req,
+                // and rzeka records it as the cause automatically.
+                observer.OnNext(result.Succeeded
+                    ? new LoadSceneResponse(req, result.Result)
+                    : new LoadSceneResponse(req));
+                observer.OnCompleted();
+            });
+
+            // Not Disposable.Empty - if this spell is disposed mid-load, the loader
+            // must be told to stop. Whatever you return here is what does that.
+            return Disposable.Create(handle.Abort);
+        })
+    )
+);
+```
+
+<br><br>
+## 🪃 Cancellation and the river
+
+> 📜 Passing a `CancellationToken` is necessary but not sufficient. What matters is *who* can pull it.
+
+A token fires when the chain the work lives in drops it - which means the Shuttle's own chain, or the spell being disposed. **A caller abandoning its `Ask` is neither.** `Ask` sends the request into the river and listens for the answer, so letting go of it stops only the listening; the work is already running on the far side.
+
+The river is a boundary that matter crosses and cancellation does not. So the operator you want depends which side you stand on:
+
+| You want | Operator | Lives in |
+| --- | --- | --- |
+| Requests in parallel, results as they complete | `.SelectMany(...)` | either side |
+| Requests queued, one at a time, in order | `.Select(x => Observable.FromAsync(ct => ...)).Concat()` | either side |
+| The stale **answer** discarded, latest wins | `.Select(evt => rzeka.Ask(...)).Switch()` | the caller |
+| The stale **work** cancelled, latest wins | `.Select(req => Observable.FromAsync(ct => ...)).Switch()` | the Shuttle |
+
+> 📜🧨 The two `Switch` rows are not interchangeable. On the caller's side it is cheap and safe - you still pay for the abandoned work, you just ignore the answer. On the Shuttle's side the cancellation is real, but the superseded request goes unanswered and its caller waits forever; see [Cancelling inside a Shuttle](API-Shuttle#cancelling-inside-a-shuttle) for the form that cancels *and* answers.
+
+📜 A cancelled operation ends the sequence quietly. It is not an error - never catch `OperationCanceledException` and rethrow it as something else.
 
 <br><br>
 ## 🪃 What still needs manual stamping
@@ -126,7 +173,7 @@ Pass the `CancellationToken` through as above. Disposal then cancels the real wo
 - Synchronous Loom chains - the declared inputs are stamped automatically.
 
 **You must stamp:**
-- Matter you pass to [`Pluck`](API-Pluck) or [`Ask`](API-Shuttle#ask---request-side) - stamp it *before* sending, while the trigger is in scope.
+- Matter you pass to [`Pluck`](API-Pluck) or [`Ask`](API-Shuttle#request--ask) - stamp it *before* sending, while the trigger is in scope.
 - An `Ask` response or `Scry`'d state used inside a Loom lambda - these arrive from outside the declared input slots, so auto-tracking never sees them.
 - Context beyond the request on a Shuttle response - see [Multi-context Response using Scry](API-Shuttle#multi-context-response-using-scry).
 
@@ -154,17 +201,19 @@ Q += rzeka.Loom<GameReadyToLoad, GameLoaded>(
 | Random crashes inside `Node.AddChild` / `GetChild`, always near one async operation | Engine work running on a worker thread - missing `ObserveOn` in front of it |
 | An **"Off-thread matter"** Horror in Eris | Matter recorded off the main thread, typically a `Pluck` from a worker thread |
 | An `Ask` that never returns | The response was built with a null request, so no caller can be matched to it (Eris whispers a Horror for this) |
+| An `Ask` that never returns, but only under load | A `.Switch()` inside the Shuttle cancelled that request without answering it |
+| Cancellation "not working" - the token never fires | The `Switch` is on the `Ask` side, where it discards the answer but cannot stop the work |
 
-Missing causality never breaks your game - it only blinds Eris. Off-thread engine work is the one that actually crashes, and `CallDeferred` papers over mutations but not property reads.
+`CallDeferred` papers over engine mutations but not property reads, so it is not a substitute for putting the hop in the right place.
 
 <br><br>
 ## 🪃 Checklist
 
-1. Does the async work answer a request? → [Shuttle](API-Shuttle), never a Loom.
+1. Does the async work answer a request? → [Shuttle](API-Shuttle). The one Loom that is also safe is `.Switch()`, when you need the superseded work genuinely cancelled.
 2. Is the engine call a consequence of the matter? → put it in a [Weave](API-Weave) and forget about threads.
 3. Is it an ingredient? → `.ObserveOn(rzeka.MainThread)` immediately before it, never at the end of the chain.
 4. Did you reach for anything inside the lambda that is not a declared input? → stamp it with `.WithCircumstances<T>()`.
-5. Passing a `CancellationToken`? → use `Observable.FromAsync(ct => ...)` so disposal really cancels.
+5. Passing a `CancellationToken`? → `Observable.FromAsync(ct => ...)`, or a real `Disposable.Create(...)` out of `Observable.Create` - never `Disposable.Empty`. And remember an abandoned `Ask` cancels nothing.
 
 ---
 **See also**: [Shuttle](API-Shuttle) · [Loom](API-Loom) · [Weave](API-Weave) · [Threading](Getting-Started#threading) · [Godot Integration](Godot-Integration)

@@ -2,7 +2,7 @@
 
 # 🧬 Shuttle - Async Request/Response
 
-> 📜 Shuttles are neat little fairies that specialized in **_questions that need some time_** before they can be answered. You interact with them by simply [.Ask()ing](#request---ask). 
+> 📜 Shuttles are neat little fairies that specialized in **_questions that need some time_** before they can be answered. You interact with them by simply [.Ask()ing](#request--ask). 
 
 Shuttle is a pattern for triggering operations and awaiting their outcomes – save/load, network calls, path computation, anything with latency or a success/failure result. 
 - For sync live state (player health, game settings, etc.), prefer [`[HasState]`](Attributes#hasstate) matter types instead.
@@ -57,8 +57,11 @@ Q += rzeka.Shuttle<SaveGameRequest, SaveGameResponse>(
                 observer.OnCompleted();
             });
 
-            // Runs when the subscription is torn down - when the spell is
-            // disposed, or when an operator upstream drops this inner sequence.
+            // Runs when this inner sequence is disposed. With the SelectMany above
+            // that means one thing only: the spell itself being torn down. An operator
+            // that drops inner sequences - Switch, Take, TakeUntil - would trigger it
+            // too, but there is none in this chain, and none on the Ask side can reach
+            // in here. Cancellation does not cross the river.
             return Disposable.Create(() => { cts.Cancel(); cts.Dispose(); });
         })
     )
@@ -76,8 +79,6 @@ Q += rzeka.Shuttle<SaveGameRequest, SaveGameResponse>(
 - `.SelectMany(evt => rzeka.Ask(...))` - requests overlap, responses arrive as they complete
 - `.Select(evt => rzeka.Ask(...)).Concat()` - requests queue up, one at a time, in order
 - `.Select(evt => rzeka.Ask(...)).Switch()` - a new trigger **discards the response** still in flight
-  - Works only if the async work was wrapped in Observable.FromAsync(ct => ...) and honours the token.
-  - Without the ct overload Switch just drops the subscription: the orphaned work runs to completion, spending network and CPU, and its response goes nowhere.
 
 📜🧨 **`Switch` on the Ask side drops the response. It does not cancel the work.**
 - `Ask` subscribes a Weave to the response stream and then plucks the request into the river. Disposing that subscription tears down the Weave – the *listener*. The request is already in the river by then, and the Shuttle answering it is a separate, long-lived spell, so nothing reaches back into the work in flight.
@@ -107,6 +108,41 @@ Q += rzeka.Loom<LevelCompletedEvent, GameSaved>(
 - Every Ask nested inside a lambda is another cause auto-tracking cannot see, so each hop needs another own manual stamp – messy – and in Eris the whole chain collapses into a single spell occurrence.
 - This makes you lose the step-by-step story.
 - The solution is to decompose into separate Looms and Shuttles.
+
+<br><br>
+## Cancelling inside a Shuttle
+
+📜 The only place a `CancellationToken` actually bites is inside the Shuttle's own chain, where `Switch` owns the inner sequence it is dropping.
+
+```csharp
+Q += rzeka.Shuttle<SearchRequest, SearchResponse>(
+    this,
+    reqs => reqs
+        .Select(req => Observable.FromAsync(ct => _index.SearchAsync(req.Term, ct))
+            .Select(hits => new SearchResponse(req, hits, true)))
+        .Switch()   // a newer request cancels the older one's token for real
+);
+```
+
+📜🧨 **This breaks the Shuttle's contract, and rzeka will not warn you.**
+- A Shuttle is meant to be total: every request gets a response, success or failure. `Switch` cancels the superseded request without answering it.
+- The caller that sent it is left with an `Ask` that never emits, never completes and never errors – the ["An `Ask` that never returns"](Async-Operations#-when-it-goes-wrong) symptom, self-inflicted.
+- Only reach for it when every caller is the *same* spell re-asking, so the abandoned caller is one you already replaced.
+
+📜🧭 If callers are independent, make losing explicit instead – cancel the work *and* answer:
+
+```csharp
+reqs => reqs.SelectMany(req =>
+    Observable.FromAsync(ct => _index.SearchAsync(req.Term, ct))
+        .Select(hits => new SearchResponse(req, hits, true))
+        // A newer request ends this one early...
+        .TakeUntil(reqs)
+        // ...and this guarantees the caller still hears back.
+        .DefaultIfEmpty(new SearchResponse(req, null, false))
+);
+```
+
+📜🏹 If you want latest-wins but the work is genuinely cancellable *and* nobody else asks, a [Loom](API-Loom) with `.Switch()` avoids this problem entirely – it keeps correct causality and really cancels, because it never crosses the river. See [Async Operations](Async-Operations#-which-spell-holds-the-async-work).
 
 <br><br>
 ## Multi-context Response using Scry

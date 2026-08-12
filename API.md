@@ -46,7 +46,7 @@ Q.Dispose();
 - [Shuttle](API-Shuttle) responses - the request is always recorded for you, because it travels on the response (`Response<T>` carries its `T`). This holds even across async boundaries and with multiple requests in flight.
 
 **Where you must attach circumstances manually:**
-- Inside [`Pluck`](API-Pluck) and [`Ask`](API-Shuttle#ask---request-side) calls - pre-stamp the matter you're sending via `.WithCircumstances<T>(trigger)` so it carries its own cause.
+- Inside [`Pluck`](API-Pluck) and [`Ask`](API-Shuttle#request--ask) calls - pre-stamp the matter you're sending via `.WithCircumstances<T>(trigger)` so it carries its own cause.
 - Inside async boundaries within Loom - see [Async Operations](Async-Operations).
 - [Shuttle](API-Shuttle) responses - only the *additional* context you Scry in. The request is already handled; stamp just the extras (if you include the request too, rzeka dedupes it).
 
