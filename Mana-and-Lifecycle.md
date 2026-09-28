@@ -1,4 +1,4 @@
-# 👻 Mana & Lifecycle
+# 🌒 Mana & Lifecycle
 
 > 📜 Mana is a spell's dependency satisfaction status. A spell *has mana* when every matter type it requires has an active publisher in the river. It *loses mana* when one of its required types goes dark - no Strand, no Loom producing it.
 
@@ -16,5 +16,3 @@ A Loom that requires `MoonPhaseState` will sit dormant in `NoMana` until somethi
 | `Forgotten` | The spell's `IDisposable` was called - the spell is gone from the river. |
 
 Strand and Pluck have no input matter types, so they never enter `NoMana` - they go from `Created` to `HasMana` immediately and stay there until disposed. Loom, Weave, and Shuttle all gate on their declared input types.
-
-> 📜🧨 A spell stuck in `NoMana` is a common rzeka bug - usually a missing Strand registration, or an autoload that initialised after its consumers.
