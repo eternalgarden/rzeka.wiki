@@ -12,7 +12,7 @@
   - [Scry](API-Scry)
   - [Shuttle](API-Shuttle)
   - [Circumstance rules](API#-circumstance-rules)
-- [👻 Mana & Lifecycle](Mana-and-Lifecycle)
+- [🌒 Mana & Lifecycle](Mana-and-Lifecycle)
 - [🏹 Eris](Eris)
   - [Logging](Logging)
 - [🪧 Attributes](Attributes)
