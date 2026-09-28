@@ -1,11 +1,13 @@
 [🧬 API](API) › Shuttle
 
-# 🧬 Shuttle - Async Request/Response
+# 🧬 Shuttle - Request/Response
 
-> 📜 Shuttles are neat little fairies that specialized in **_questions that need some time_** before they can be answered. You interact with them by simply [.Ask()ing](#request--ask). 
+> 📜 Shuttles are neat little fairies that specialise in **_doing a thing and telling you how it went_**. You interact with them by simply [.Ask()ing](#request--ask). 
 
-Shuttle is a pattern for triggering operations and awaiting their outcomes – save/load, network calls, path computation, anything with latency or a success/failure result. 
-- For sync live state (player health, game settings, etc.), prefer [`[HasState]`](Attributes#hasstate) matter types instead.
+Shuttle is a pattern for **performing an operation and reporting its outcome** – save/load, network calls, path computation, moving the player, anything with a success/failure result.
+- **Latency is not what defines a Shuttle.** `Request → perform → report` is the shape; slowness is incidental. Most Shuttles are async because most interesting operations are, but a synchronous one is exactly as legitimate – see [Synchronous Shuttles](#synchronous-shuttles).
+- **The Shuttle is where the work happens.** It is expected to touch the engine, hit the disk, call the network. Performing is its job, not a side effect it should feel bad about – `Response<T>` carries `WasSuccessful`, and that field is meaningless unless something was actually attempted ([where engine work lives](Async-Operations#-where-engine-work-lives)).
+- For live **state** rather than an operation (player health, game settings), prefer [`[HasState]`](Attributes#hasstate) matter types instead. The contrast there is state versus operation, not sync versus async.
 - Shuttle operates on two specialised Matter types (`Request` and `Response<T>`), it is a round-trip pair so you need to define both.
 
 ```csharp
@@ -34,7 +36,7 @@ class SaveGameResponse : Response<SaveGameRequest>
 ### Response – Shuttle
 
 📜 Register a handler with `Shuttle` which will process `Requests` and provide `Responses` to them.
-- Shuttle's primary use case crosses an async boundary, so wrap the operation so that unsubscription can cancel it:
+- Most Shuttles cross an async boundary. When yours does, wrap the operation so that unsubscription can cancel it:
   - `Observable.FromAsync(ct => ...)` for a `Task`-based API – one Task, one value, token wired for you.
   - `Observable.Create<T>(async (observer, ct) => ...)` when you need several async steps or more than one emission.
   - `Observable.Create<T>(observer => ...)` for a callback-style API – **return a disposable that really cancels**, never `Disposable.Empty`.
@@ -68,6 +70,30 @@ Q += rzeka.Shuttle<SaveGameRequest, SaveGameResponse>(
 );
 ```
 
+### Synchronous Shuttles
+
+📜 When the operation has no latency, the Shuttle is the same shape without the wrapping – the work happens in the chain, and the response reports that it happened.
+
+```csharp
+Q += rzeka.Shuttle<MovePlayerRequest, MovePlayerResponse>(
+    this,
+    reqs => reqs.Select(req =>
+    {
+        // The response below asserts the player HAS been moved.
+        // That is only true because this ran first.
+        _playerBody.GlobalPosition = req.Position;
+        _playerBody.Velocity = req.LinearVelocity;
+        _cameraRig.SetRotationAngles(req.Pitch, req.Yaw);
+
+        return new MovePlayerResponse(req, true);
+    })
+);
+```
+
+📜🏹 If you find yourself writing a **Loom that performs work and then reports it**, that is a Shuttle typed out by hand. Reach for the Shuttle instead – you get request/response correlation for free, and the effect stops needing an apology.
+
+📜🧵 The main-thread hop happens before rzeka *publishes* the response, not before your lambda. Synchronous work taken straight off `reqs` runs on whatever thread plucked the request – normally the main thread, but that is a property of your callers, not a guarantee from the Shuttle. If a request can arrive from a worker, put `.ObserveOn(rzeka.MainThread)` in front of the engine work ([ingredient or consequence?](Async-Operations#-ingredient-or-consequence)).
+
 ### Request – Ask
 
 📜 Use `Ask` extension method on rzeka to send `Requests` to Shuttles.
@@ -75,10 +101,25 @@ Q += rzeka.Shuttle<SaveGameRequest, SaveGameResponse>(
 - Returns an observable that emits only the response to *your specific* request – not responses to other concurrent requests of the same type or even ones coming from the same spell where this `Ask` is defined.
 - When Ask(ing) you also have to manually stamp the request matter circumstances with `.WithCircumstances(...circumstances)`.
 
-📜 **Flattening Asks**: Ask answers a single request, so inside a spell it is always flattened into the chain.
+📜 **`Ask` completes after the response.** One request, one verdict – it takes the first correlated response and closes, which disposes the Weave it registered. You do not need `.Take(1)`.
+
+📜🧨 **Build the `Ask` inside the lambda, never outside it.** Each call constructs a fresh observable, which is what lets repeated triggers each get their own round trip. Hoisting one out and re-subscribing re-plucks *the same request instance* into the river. todo: is this really worth mentioning, isn't it a ridiculous idea, that of course if an ask is hoisted out with a single specific request and not the new coming in, it will
+
+```csharp
+// ✔ a new Ask per trigger
+evts.SelectMany(evt => rzeka.Ask<Req, Res>(this, new Req(evt)))
+
+// ✘ one Ask, re-subscribed - the same request goes into the river again
+var ask = rzeka.Ask<Req, Res>(this, req);
+evts.SelectMany(_ => ask)
+```
+
+📜 **Flattening Asks**: an Ask is one round trip, so inside a spell it is always flattened into the chain.
 - `.SelectMany(evt => rzeka.Ask(...))` - requests overlap, responses arrive as they complete
 - `.Select(evt => rzeka.Ask(...)).Concat()` - requests queue up, one at a time, in order
 - `.Select(evt => rzeka.Ask(...)).Switch()` - a new trigger **discards the response** still in flight
+
+📜🏹 **A Shuttle *can* physically answer one request more than once** – nothing stops its lambda emitting repeatedly – but `Ask` takes the first verdict and closes, because that is what `Response<T>` means. Recurring side-channel data (load progress, partial results) belongs in its own matter type, where it can be named honestly and consumed by whoever cares; squeezed through a response it inherits a `WasSuccessful` flag that means nothing until the last one.
 
 📜🧨 **`Switch` on the Ask side drops the response. It does not cancel the work.**
 - `Ask` subscribes a Weave to the response stream and then plucks the request into the river. Disposing that subscription tears down the Weave – the *listener*. The request is already in the river by then, and the Shuttle answering it is a separate, long-lived spell, so nothing reaches back into the work in flight.

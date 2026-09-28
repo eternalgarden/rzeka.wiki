@@ -1,35 +1,5 @@
 # 🧩 Extension Methods
 
-## Reacting
-
-`.Reacting()` is the explicit operator for intentional side effects inside Loom chains. It reads as what it is - "react to this matter" - rather than abusing Rx's `.Do()` (a debug tap) or hiding logic inside `.Select()`.
-
-Two overloads:
-
-- `.Reacting(Action<T>)` - run a side effect, pass matter through unchanged. Sugar over `.Do()`.
-- `.Reacting(Func<T, TOut>)` - run a side effect and produce output matter in one step. Sugar over `.Select()`.
-
-```csharp
-// Side effect only - matter flows on unchanged
-Q += rzeka.Loom<EnemyDefeated, XpGranted>(
-    this,
-    events => events
-        .Reacting(e => _combatLog.Record(e))
-        .Select(e => new XpGranted(e.XpReward))
-);
-
-// Side effect + transform in one step
-Q += rzeka.Loom<DamageReceived, ScreenShook>(
-    this,
-    damage => damage
-        .Where(dmg => dmg.Amount > 15f)
-        .Reacting(e =>
-        {
-            _camera.Shake(e.Amount);
-            return new ScreenShook(e.Amount);
-        })
-);
-```
 
 ## WithLatestFromMatter / CombineLatestMatter
 

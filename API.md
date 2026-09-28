@@ -20,7 +20,7 @@ Each method has its own page:
 | [🧬 Loom](API-Loom) | transform | you map, combine or transform matter into new matter |
 | [🧬 Weave](API-Weave) | subscriber | you do the final effect - rendering, audio, persistence |
 | [🧬 Scry](API-Scry) | raw observable | you need read-only access to a stream from inside another spell |
-| [🧬 Shuttle](API-Shuttle) | async request/response | you trigger an operation and await its outcome |
+| [🧬 Shuttle](API-Shuttle) | request/response | you perform an operation and report its outcome |
 
 ### Collecting subscriptions
 
