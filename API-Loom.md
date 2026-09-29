@@ -23,7 +23,7 @@ Q += rzeka.Loom<MoonPositionChanged, SpellPowerChanged>(
 
 
 
-📜 **Two inputs using [CombineLatestMatter](extension-methods):**
+_📜 **Two inputs using [CombineLatestMatter](extension-methods):**
 ```csharp
 Q += rzeka.Loom<SpellPowerChanged, ActiveBuffsState, BuffsStrengthUpdateRequested>(
     this,
@@ -44,7 +44,7 @@ Q += rzeka.Loom<InputEvent, PhysicsState, GameState, MovementCommand>(
 
 <br>
 
-### Loom input chaining requirement
+### 🧬 Loom input chaining requirement
 
 > 📜 **The lambda must chain/eat/yum😋 from its every declared input observable.** 
 
@@ -89,7 +89,7 @@ rzeka.Loom<PlayerScoreState, StarCollected, PlayerScoreState>(
 
 <br>
 
-### Side-effects
+### 🧬 Side-effects
 
 - Most side effects do not belong in a Loom at all.
 - If such effect is a consequence of the matter produced by that loom, it simply belongs in a [Weave](API-Weave). 

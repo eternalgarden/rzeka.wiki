@@ -18,4 +18,5 @@
 - [🪧 Attributes](Attributes)
 - [🧩 Extension Methods](Extension-Methods)
 - [🛟 Error Boundary](Error-Boundary)
+  - [🔖 Crash Reporting](Crash-Reporting)
 - [🪃 Async Operations](Async-Operations)
